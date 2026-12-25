@@ -13,7 +13,6 @@ load_dotenv()
 
 # Google API Key - Load from environment variables
 GOOGLE_API_KEY = os.getenv('GOOGLE_API_KEY')
-print(f"API Key in therapy_bot.py: {GOOGLE_API_KEY[:10] if GOOGLE_API_KEY else 'Not found'}...")
 
 # Configure Gemini API
 api_configured = False

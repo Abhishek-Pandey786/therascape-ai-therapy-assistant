@@ -17,7 +17,7 @@ if not GOOGLE_API_KEY:
     print("❌ No Google API key found in environment variables")
     exit(1)
 
-print(f"🔑 Using API key: {GOOGLE_API_KEY[:10]}...")
+print("🔑 API key found")
 
 # Configure Gemini API
 try:

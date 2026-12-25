@@ -8,7 +8,7 @@ load_dotenv()
 # Check for API key
 api_key = os.getenv('GOOGLE_API_KEY')
 if api_key and api_key != 'your_google_api_key_here':
-    print(f"✅ Google API key loaded: {api_key[:10]}...")
+    print("✅ Google API key loaded")
 else:
     print("⚠️  WARNING: GOOGLE_API_KEY not set or using default value.")
     print("Please set your Gemini API key in the .env file.")
