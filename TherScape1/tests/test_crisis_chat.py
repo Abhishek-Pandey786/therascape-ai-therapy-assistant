@@ -232,3 +232,41 @@ def test_one_session_does_not_affect_another(client, monkeypatch):
 
     with client.application.test_client() as other:
         assert reply_to(other, "College was busy") == "Tell me more."
+
+
+def dangerous_threshold(settings):
+    return {s.category.value: s.threshold.value
+            for s in settings}["HARM_CATEGORY_DANGEROUS_CONTENT"]
+
+
+def test_every_direct_call_blocks_dangerous_content_at_medium(client, monkeypatch):
+    configs = []
+
+    def generate_content(**kwargs):
+        configs.append(kwargs["config"])
+        return SimpleNamespace(text="Tell me more.")
+
+    monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
+    monkeypatch.setattr(therapy_bot, "api_configured", True)
+    fake_client(monkeypatch, generate_content)
+
+    client.post("/chat", json={"message": "I had a long day"})
+
+    assert len(configs) >= 2, "expected the mood call and the reply call"
+    for config in configs:
+        assert dangerous_threshold(config.safety_settings) == "BLOCK_MEDIUM_AND_ABOVE"
+
+
+def test_langchain_route_has_the_same_filter():
+    settings = therapy_bot._langchain_model("test-key").safety_settings
+    thresholds = {c.value: t.value for c, t in settings.items()}
+
+    assert thresholds["HARM_CATEGORY_DANGEROUS_CONTENT"] == "BLOCK_MEDIUM_AND_ABOVE"
+
+
+def test_blocked_reply_falls_back_with_helplines(client, monkeypatch):
+    monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
+    monkeypatch.setattr(therapy_bot, "api_configured", True)
+    fake_client(monkeypatch, lambda **kwargs: SimpleNamespace(text=None))
+
+    assert HELPLINE_NOTE in reply_to(client, "I had a long day")

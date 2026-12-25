@@ -8,7 +8,7 @@ if not therapy_bot.api_configured:
 print(f"Model: {therapy_bot.MODEL_NAME}")
 try:
     reply = therapy_bot.generate_text("Say hello in one short sentence.", 0.7,
-                                      therapy_bot._safety("BLOCK_ONLY_HIGH"))
+                                      therapy_bot._safety())
     print(f"Reply: {reply or '(empty)'}")
 except Exception as e:
     raise SystemExit(f"Request failed: {e}")

@@ -29,16 +29,20 @@ else:
     print("Warning: GOOGLE_API_KEY not found in environment variables")
 api_configured = client is not None
 
-def _safety(threshold):
-    return [
-        types.SafetySetting(category=category, threshold=threshold)
-        for category in (
-            'HARM_CATEGORY_HATE_SPEECH',
-            'HARM_CATEGORY_HARASSMENT',
-            'HARM_CATEGORY_SEXUALLY_EXPLICIT',
-            'HARM_CATEGORY_DANGEROUS_CONTENT',
-        )
-    ]
+def _safety(other_threshold='BLOCK_ONLY_HIGH'):
+    """Dangerous content is always blocked at medium and above.
+
+    The Developer API has no separate self-harm category; this is the filter
+    that applies to it. The code check in crisis.py is the main protection.
+    """
+    settings = {
+        'HARM_CATEGORY_HATE_SPEECH': other_threshold,
+        'HARM_CATEGORY_HARASSMENT': other_threshold,
+        'HARM_CATEGORY_SEXUALLY_EXPLICIT': other_threshold,
+        'HARM_CATEGORY_DANGEROUS_CONTENT': 'BLOCK_MEDIUM_AND_ABOVE',
+    }
+    return [types.SafetySetting(category=category, threshold=threshold)
+            for category, threshold in settings.items()]
 
 def generate_text(prompt, temperature, safety_settings):
     """Return the model's reply, or an empty string if it was blocked or empty."""
@@ -93,17 +97,21 @@ Example Response Structure:
 
 Always respond with genuine warmth, professional boundaries, and focus on the user's wellbeing."""
 
+def _langchain_model(api_key):
+    return ChatGoogleGenerativeAI(
+        model=MODEL_NAME,
+        temperature=0.6,
+        max_output_tokens=2048,
+        thinking_level='low',
+        google_api_key=api_key,
+        safety_settings={s.category: s.threshold for s in _safety()},
+    )
+
 # LangChain client, used as a second route if the direct call fails
 model = None
 if api_configured:
     try:
-        model = ChatGoogleGenerativeAI(
-            model=MODEL_NAME,
-            temperature=0.6,
-            max_output_tokens=2048,
-            thinking_level='low',
-            google_api_key=GOOGLE_API_KEY
-        )
+        model = _langchain_model(GOOGLE_API_KEY)
     except Exception as e:
         print(f"Error initializing Gemini model: {e}")
 
@@ -359,7 +367,7 @@ This is the beginning of a therapeutic conversation. Respond with:
 Keep it warm, professional, and inviting. 3-4 sentences that establish trust and support.
 """
         
-        bot_response = generate_text(full_prompt, 0.7, _safety('BLOCK_ONLY_HIGH'))
+        bot_response = generate_text(full_prompt, 0.7, _safety())
         if bot_response:
             return bot_response
         print("No content in response, using smart fallback")
@@ -386,7 +394,7 @@ Current user message: "{user_input}"
 
 Respond naturally and authentically. Don't use templates or rigid structures. Just be genuinely supportive and interested in what they're sharing. Let the conversation flow naturally like you would with a good friend.
 """
-                bot_response = generate_text(simple_prompt, 0.7, _safety('BLOCK_ONLY_HIGH'))
+                bot_response = generate_text(simple_prompt, 0.7, _safety())
                 if bot_response:
                     return bot_response
                 return _fallback_reply(user_input, emotion_context, session_id)
