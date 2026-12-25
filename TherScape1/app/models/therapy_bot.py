@@ -1028,6 +1028,14 @@ def cleanup_old_sessions():
         recent_responses.pop(session_id, None)
 
 
+def _emotion_and_intensity(emotional_context):
+    """analyze_mood returns a plain string; a dict may also carry an intensity."""
+    if isinstance(emotional_context, str):
+        return emotional_context.lower(), 0
+    return (emotional_context.get('dominant_emotion', '').lower(),
+            emotional_context.get('intensity', 0))
+
+
 def should_recommend_video(user_message, conversation_history, emotional_context):
     """
     Intelligent function to determine if a video should be recommended
@@ -1056,8 +1064,7 @@ def should_recommend_video(user_message, conversation_history, emotional_context
     
     # Check emotional intensity and mood match
     if emotional_context:
-        primary_emotion = emotional_context.get('dominant_emotion', '').lower()
-        intensity = emotional_context.get('intensity', 0)
+        primary_emotion, intensity = _emotion_and_intensity(emotional_context)
         
         # High intensity negative emotions warrant video recommendations
         high_intensity_emotions = ['sad', 'anxious', 'angry', 'stressed', 'overwhelmed', 'depressed', 'frustrated']
@@ -1097,7 +1104,7 @@ def get_video_recommendation_context(emotional_context, user_message):
     if not emotional_context:
         return "general"
     
-    primary_emotion = emotional_context.get('dominant_emotion', '').lower()
+    primary_emotion, _ = _emotion_and_intensity(emotional_context)
     user_message_lower = user_message.lower()
     
     # Map emotions to video types as per guidelines
