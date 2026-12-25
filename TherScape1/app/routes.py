@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for
 from app.models.therapy_bot import get_chat_response, analyze_mood, combine_emotional_context
 from app.models.mood_scene_mapping import mood_scene_mapper, MoodCategory
-from app.models.crisis import CRISIS_REPLY, is_crisis
+from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
 from app.services.auth_service import auth_service
 from app.services.enhanced_video_service import enhanced_video_service
 from app.services.mood_tracking_service import mood_tracking_service
@@ -9,6 +9,17 @@ from datetime import datetime
 import os
 
 main = Blueprint('main', __name__)
+
+# Kept server-side too: the browser drops a session cookie that grows too large
+crisis_session_ids = set()
+
+def remember_crisis():
+    session['crisis_seen'] = True
+    if session.get('session_id'):
+        crisis_session_ids.add(session['session_id'])
+
+def had_crisis():
+    return bool(session.get('crisis_seen')) or session.get('session_id') in crisis_session_ids
 
 @main.route('/')
 def landing():
@@ -114,6 +125,7 @@ def chat():
     
     # Crisis check comes first: no AI call or emotion processing for these messages
     if is_crisis(user_message):
+        remember_crisis()
         session['conversation'].append({'role': 'user', 'content': user_message, 'crisis': True})
         session['conversation'].append({'role': 'assistant', 'content': CRISIS_REPLY, 'crisis': True})
         session.modified = True
@@ -149,6 +161,8 @@ def chat():
         
         # Pass user_name and session_id to the bot
         bot_response = get_chat_response(messages, user_name=current_user_name, session_id=session['session_id'])
+        if had_crisis() and HELPLINE_NOTE not in bot_response:
+            bot_response = f"{bot_response}\n\n{HELPLINE_NOTE}"
         
         # Add bot response to conversation
         session['conversation'].append({
@@ -383,6 +397,9 @@ def clear_conversation():
         session['session_id'] = f"{username}_{str(uuid.uuid4())[:8]}_{int(time.time())}"
     else:
         session['session_id'] = f"guest_{str(uuid.uuid4())[:8]}_{int(time.time())}"
+    
+    if session.get('crisis_seen') or had_crisis():
+        remember_crisis()
     
     return jsonify({
         'success': True,
@@ -713,6 +730,7 @@ def analyze_mood_api():
             }), 400
         
         if is_crisis(text):
+            remember_crisis()
             return jsonify({
                 'success': True,
                 'crisis': True,
@@ -864,6 +882,8 @@ def assess_crisis_risk_api():
         
         # Assess crisis risk
         crisis_risk = mood_scene_mapper._assess_crisis_risk(text, mood_category, intensity)
+        if is_crisis(text):
+            remember_crisis()
         
         # Get appropriate intervention recommendations
         interventions = []
@@ -1178,6 +1198,7 @@ def analyze_mood_frontend():
             }), 400
         
         if is_crisis(text):
+            remember_crisis()
             return jsonify({
                 'success': True,
                 'crisis': True,

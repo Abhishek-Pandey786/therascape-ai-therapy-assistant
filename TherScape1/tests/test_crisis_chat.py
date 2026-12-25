@@ -176,3 +176,60 @@ def test_unflagged_crisis_history_is_filtered_before_the_ai(monkeypatch):
 
     assert prompts
     assert MARKER not in "\n".join(prompts)
+
+
+def reply_to(client, message):
+    return client.post("/chat", json={"message": message}).get_json()["response"]
+
+
+def test_helplines_stay_on_every_reply_after_a_crisis(client, monkeypatch):
+    monkeypatch.setattr(routes, "get_chat_response", lambda *a, **k: "Tell me more.")
+    assert reply_to(client, "I had a long day") == "Tell me more."
+
+    client.post("/chat", json={"message": "I want to die"})
+
+    for message in ["College was busy", "I slept badly", "Lunch was nice"]:
+        assert HELPLINE_NOTE in reply_to(client, message)
+
+
+def test_helplines_are_not_duplicated(client, monkeypatch):
+    monkeypatch.setattr(routes, "get_chat_response",
+                        lambda *a, **k: f"Tell me more.\n\n{HELPLINE_NOTE}")
+    client.post("/chat", json={"message": "I want to die"})
+
+    assert reply_to(client, "College was busy").count(HELPLINE_NOTE) == 1
+
+
+def test_helplines_stay_after_starting_a_fresh_conversation(client, monkeypatch):
+    monkeypatch.setattr(routes, "get_chat_response", lambda *a, **k: "Tell me more.")
+    client.post("/chat", json={"message": "I want to die"})
+
+    client.post("/clear_conversation")
+
+    assert HELPLINE_NOTE in reply_to(client, "College was busy")
+
+
+def test_helplines_stay_if_the_cookie_flag_is_lost(client, monkeypatch):
+    monkeypatch.setattr(routes, "get_chat_response", lambda *a, **k: "Tell me more.")
+    client.post("/chat", json={"message": "I want to die"})
+    with client.session_transaction() as session:
+        del session["crisis_seen"]
+
+    assert HELPLINE_NOTE in reply_to(client, "College was busy")
+
+
+@pytest.mark.parametrize("path", ["/api/analyze-mood", "/api/mood-analysis",
+                                  "/api/crisis-assessment"])
+def test_crisis_on_another_endpoint_also_keeps_helplines(client, monkeypatch, path):
+    monkeypatch.setattr(routes, "get_chat_response", lambda *a, **k: "Tell me more.")
+    client.post(path, json={"text": "I want to die"})
+
+    assert HELPLINE_NOTE in reply_to(client, "College was busy")
+
+
+def test_one_session_does_not_affect_another(client, monkeypatch):
+    monkeypatch.setattr(routes, "get_chat_response", lambda *a, **k: "Tell me more.")
+    client.post("/chat", json={"message": "I want to die"})
+
+    with client.application.test_client() as other:
+        assert reply_to(other, "College was busy") == "Tell me more."
