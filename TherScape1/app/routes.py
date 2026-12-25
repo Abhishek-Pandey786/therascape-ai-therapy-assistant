@@ -1,6 +1,7 @@
 from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for
 from app.models.therapy_bot import get_chat_response, analyze_mood, combine_emotional_context
 from app.models.mood_scene_mapping import mood_scene_mapper, MoodCategory
+from app.models.crisis import CRISIS_REPLY, is_crisis
 from app.services.auth_service import auth_service
 from app.services.enhanced_video_service import enhanced_video_service
 from app.services.mood_tracking_service import mood_tracking_service
@@ -110,6 +111,19 @@ def chat():
             session['session_id'] = f"{username}_{str(uuid.uuid4())[:8]}_{int(time.time())}"
         else:
             session['session_id'] = f"guest_{str(uuid.uuid4())[:8]}_{int(time.time())}"
+    
+    # Crisis check comes first: no AI call or emotion processing for these messages
+    if is_crisis(user_message):
+        session['conversation'].append({'role': 'user', 'content': user_message})
+        session['conversation'].append({'role': 'assistant', 'content': CRISIS_REPLY, 'crisis': True})
+        session.modified = True
+        return jsonify({
+            'success': True,
+            'crisis': True,
+            'crisis_risk': True,
+            'response': CRISIS_REPLY,
+            'videos': []
+        })
     
     # Add user message to conversation
     session['conversation'].append({
@@ -300,7 +314,8 @@ def get_conversation_history():
                 'sender': 'bot',
                 'content': message['content'],
                 'timestamp': datetime.now().isoformat(),
-                'emotion': message.get('emotionalContext', None)
+                'emotion': message.get('emotionalContext', None),
+                'crisis': message.get('crisis', False)
             })
     
     return jsonify({
@@ -696,6 +711,15 @@ def analyze_mood_api():
                 'error': 'Text is required for mood analysis',
                 'success': False
             }), 400
+        
+        if is_crisis(text):
+            return jsonify({
+                'success': True,
+                'crisis': True,
+                'crisis_risk': True,
+                'response': CRISIS_REPLY,
+                'analysis': {'moodAnalysis': {'crisisRisk': True}}
+            })
         
         # Perform comprehensive mood analysis
         analysis_result = mood_scene_mapper.analyze_mood_for_backend(
@@ -1152,6 +1176,14 @@ def analyze_mood_frontend():
                 'success': False,
                 'message': 'Text is required for mood analysis'
             }), 400
+        
+        if is_crisis(text):
+            return jsonify({
+                'success': True,
+                'crisis': True,
+                'crisis_risk': True,
+                'response': CRISIS_REPLY
+            })
         
         if not session.get('user_data'):
             return jsonify({

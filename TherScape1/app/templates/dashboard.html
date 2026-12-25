@@ -653,7 +653,11 @@
                 
                 const data = await response.json();
                 
-                if (data.success) {
+                if (data.crisis) {
+                    closeMoodModal();
+                    document.getElementById('crisisBanner').style.display = 'block';
+                    alert(data.response);
+                } else if (data.success) {
                     closeMoodModal();
                     loadMoodHistory(); // Refresh the dashboard
                     loadTherapeuticGoals();
