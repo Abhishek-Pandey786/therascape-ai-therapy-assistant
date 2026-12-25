@@ -135,6 +135,7 @@ TherapyBot/
 | Variable | Description | Example |
 |----------|-------------|---------|
 | `GOOGLE_API_KEY` | Gemini API token for AI generation | `AIzaSy...` |
+| `GEMINI_MODEL` | Gemini model to use (optional) | `gemini-3.8-flash` |
 | `SECRET_KEY` | Flask session encryption key | `super-secret-key` |
 | `JAVA_BACKEND_URL` | Base URL for Spring Boot backend | `http://localhost:8080` |
 | `ENABLE_JAVA_BACKEND` | Feature flag to proxy to backend | `true` |

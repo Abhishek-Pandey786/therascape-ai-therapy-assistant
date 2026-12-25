@@ -51,7 +51,12 @@ def forbid_ai(monkeypatch):
     monkeypatch.setattr(routes, "analyze_mood", boom)
     monkeypatch.setattr(routes, "get_chat_response", boom)
     monkeypatch.setattr(routes.mood_scene_mapper, "analyze_mood_for_backend", boom)
-    monkeypatch.setattr(therapy_bot.genai, "GenerativeModel", boom)
+    monkeypatch.setattr(therapy_bot, "generate_text", boom)
+
+
+def fake_client(monkeypatch, generate_content):
+    models = SimpleNamespace(generate_content=generate_content)
+    monkeypatch.setattr(therapy_bot, "client", SimpleNamespace(models=models))
 
 
 @pytest.mark.parametrize("message", CRISIS_MESSAGES)
@@ -110,14 +115,14 @@ def test_ordinary_message_is_answered_without_crisis_reply(client, monkeypatch, 
 def test_failing_ai_call_still_replies_with_helplines(client, monkeypatch, message):
     calls = []
 
-    def failing_model(*args, **kwargs):
+    def failing_call(**kwargs):
         calls.append(1)
         raise RuntimeError("404 model not found")
 
     monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
     monkeypatch.setattr(therapy_bot, "api_configured", True)
     monkeypatch.setattr(therapy_bot, "model", None)
-    monkeypatch.setattr(therapy_bot.genai, "GenerativeModel", failing_model)
+    fake_client(monkeypatch, failing_call)
 
     response = client.post("/chat", json={"message": message})
 
@@ -134,19 +139,13 @@ def record_prompts(monkeypatch):
     """Enable the AI path with a fake model that records every prompt it is sent."""
     prompts = []
 
-    class RecordingModel:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def generate_content(self, prompt):
-            prompts.append(prompt)
-            part = SimpleNamespace(text="Tell me more.")
-            candidate = SimpleNamespace(content=SimpleNamespace(parts=[part]))
-            return SimpleNamespace(candidates=[candidate])
+    def generate_content(**kwargs):
+        prompts.append(kwargs["contents"])
+        return SimpleNamespace(text="Tell me more.")
 
     monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
     monkeypatch.setattr(therapy_bot, "api_configured", True)
-    monkeypatch.setattr(therapy_bot.genai, "GenerativeModel", RecordingModel)
+    fake_client(monkeypatch, generate_content)
     return prompts
 
 

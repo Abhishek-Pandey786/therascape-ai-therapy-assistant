@@ -4,9 +4,10 @@ import random
 import re
 from dotenv import load_dotenv
 from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from langchain_google_genai import ChatGoogleGenerativeAI # pyright: ignore[reportMissingImports]
-from langchain.prompts import PromptTemplate # type: ignore
+from langchain_core.prompts import PromptTemplate # type: ignore
 
 # Load environment variables
 load_dotenv()
@@ -14,44 +15,45 @@ load_dotenv()
 # Google API Key - Load from environment variables
 GOOGLE_API_KEY = os.getenv('GOOGLE_API_KEY')
 
-# Configure Gemini API
-api_configured = False
-selected_model = "models/gemini-2.5-flash-preview-05-20"  # Default to Gemini 2.5 Flash Preview which has better free tier
+# The only place the model is chosen; override with GEMINI_MODEL
+MODEL_NAME = os.getenv('GEMINI_MODEL') or 'gemini-3.8-flash'
 
+# Creating the client makes no API call; a bad key shows up as a failed request
+client = None
 if GOOGLE_API_KEY:
     try:
-        genai.configure(api_key=GOOGLE_API_KEY)
-        print("Gemini API configured successfully")
-        api_configured = True
-        
-        # Test the API key
-        models = genai.list_models()
-        print(f"Available models: {[m.name for m in models]}")
-        
-        # Find the best available model
-        available_models = [m.name for m in models]
-        preferred_models = [
-            "models/gemini-1.5-flash",
-            "models/gemini-1.5-flash-8b",
-            "models/gemini-2.0-flash", 
-            "models/gemini-2.5-flash-preview-05-20"
-        ]
-        
-        for model_name in preferred_models:
-            if model_name in available_models:
-                selected_model = model_name
-                print(f"Selected model: {selected_model}")
-                break
-        
-        # If none of the preferred models are available, use whatever is available
-        if selected_model not in available_models and available_models:
-            selected_model = available_models[0]
-            print(f"Falling back to available model: {selected_model}")
+        client = genai.Client(api_key=GOOGLE_API_KEY)
     except Exception as e:
         print(f"Error configuring Gemini API: {e}")
-        api_configured = False
 else:
     print("Warning: GOOGLE_API_KEY not found in environment variables")
+api_configured = client is not None
+
+def _safety(threshold):
+    return [
+        types.SafetySetting(category=category, threshold=threshold)
+        for category in (
+            'HARM_CATEGORY_HATE_SPEECH',
+            'HARM_CATEGORY_HARASSMENT',
+            'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+            'HARM_CATEGORY_DANGEROUS_CONTENT',
+        )
+    ]
+
+def generate_text(prompt, temperature, safety_settings):
+    """Return the model's reply, or an empty string if it was blocked or empty."""
+    response = client.models.generate_content(
+        model=MODEL_NAME,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=temperature,
+            # The limit includes thinking tokens, so leave room for both
+            max_output_tokens=2048,
+            thinking_config=types.ThinkingConfig(thinking_level='low'),
+            safety_settings=safety_settings,
+        ),
+    )
+    return (response.text or '').strip()
 
 # Define enhanced therapist persona with structured, empathetic approach
 THERAPIST_PROMPT = """You are TheraScape, a compassionate, structured, and empathetic therapy assistant. 
@@ -91,21 +93,17 @@ Example Response Structure:
 
 Always respond with genuine warmth, professional boundaries, and focus on the user's wellbeing."""
 
-# Initialize the Gemini model
+# LangChain client, used as a second route if the direct call fails
 model = None
-if GOOGLE_API_KEY and api_configured:
+if api_configured:
     try:
-        # Extract the model name without the "models/" prefix for LangChain
-        langchain_model_name = selected_model.replace("models/", "")
-        
         model = ChatGoogleGenerativeAI(
-            model=langchain_model_name,
-            temperature=0.6,  # Lower temperature for more focused responses
-            max_output_tokens=400,  # Increased for complete responses
-            top_p=0.95,
+            model=MODEL_NAME,
+            temperature=0.6,
+            max_output_tokens=2048,
+            thinking_level='low',
             google_api_key=GOOGLE_API_KEY
         )
-        print("Gemini model initialized successfully")
     except Exception as e:
         print(f"Error initializing Gemini model: {e}")
 
@@ -361,43 +359,11 @@ This is the beginning of a therapeutic conversation. Respond with:
 Keep it warm, professional, and inviting. 3-4 sentences that establish trust and support.
 """
         
-        # Try with direct Gemini API with more natural response limits
-        gemini_model = genai.GenerativeModel(
-            model_name="models/gemini-1.5-flash",  # Use a more stable model
-            generation_config={
-                "temperature": 0.7,  # Higher temperature for more natural responses
-                "top_p": 0.9,
-                "top_k": 40,
-                "max_output_tokens": 500,  # Increased for complete responses
-            },
-            safety_settings={
-                genai.types.HarmCategory.HARM_CATEGORY_HATE_SPEECH: genai.types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-                genai.types.HarmCategory.HARM_CATEGORY_HARASSMENT: genai.types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-                genai.types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT: genai.types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-                genai.types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT: genai.types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-            }
-        )
-        response = gemini_model.generate_content(full_prompt)
-        
-        # Check if response has valid content
-        if response.candidates and len(response.candidates) > 0:
-            candidate = response.candidates[0]
-            if candidate.content and candidate.content.parts:
-                bot_response = candidate.content.parts[0].text
-                print(f"Generated response: {bot_response}")
-                return bot_response
-            else:
-                print(f"No content in response. Finish reason: {candidate.finish_reason}")
-                print(f"Falling back to smart response for emotion: {emotion_context}")
-                # Use sentiment-appropriate response as fallback
-                emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-                return _fallback_reply(user_input, emotion_context, session_id)
-        else:
-            print("No candidates in response")
-            print(f"Falling back to smart response for emotion: {emotion_context}")
-            # Use sentiment-appropriate response as fallback
-            emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-            return _fallback_reply(user_input, emotion_context, session_id)
+        bot_response = generate_text(full_prompt, 0.7, _safety('BLOCK_ONLY_HIGH'))
+        if bot_response:
+            return bot_response
+        print("No content in response, using smart fallback")
+        return _fallback_reply(user_input, emotion_context, session_id)
     except Exception as e:
         print(f"Error with Gemini API: {e}")
         # Check if it's a quota error
@@ -420,39 +386,10 @@ Current user message: "{user_input}"
 
 Respond naturally and authentically. Don't use templates or rigid structures. Just be genuinely supportive and interested in what they're sharing. Let the conversation flow naturally like you would with a good friend.
 """
-                gemini_model = genai.GenerativeModel(
-                    model_name="models/gemini-1.5-flash",  # Use a more stable model
-                    generation_config={
-                        "temperature": 0.7,
-                        "top_p": 0.9,
-                        "top_k": 40,
-                        "max_output_tokens": 500,  # Increased for complete responses
-                    },
-                    safety_settings={
-                        genai.types.HarmCategory.HARM_CATEGORY_HATE_SPEECH: genai.types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-                        genai.types.HarmCategory.HARM_CATEGORY_HARASSMENT: genai.types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-                        genai.types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT: genai.types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-                        genai.types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT: genai.types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-                    }
-                )
-                
-                response = gemini_model.generate_content(simple_prompt)
-                
-                # Check if response has valid content
-                if response.candidates and len(response.candidates) > 0:
-                    candidate = response.candidates[0]
-                    if candidate.content and candidate.content.parts:
-                        return candidate.content.parts[0].text
-                    else:
-                        print(f"No content in simplified response. Finish reason: {candidate.finish_reason}")
-                        # Use sentiment-appropriate response as fallback
-                        emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-                        return _fallback_reply(user_input, emotion_context, session_id)
-                else:
-                    print("No candidates in simplified response")
-                    # Use sentiment-appropriate response as fallback
-                    emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-                    return _fallback_reply(user_input, emotion_context, session_id)
+                bot_response = generate_text(simple_prompt, 0.7, _safety('BLOCK_ONLY_HIGH'))
+                if bot_response:
+                    return bot_response
+                return _fallback_reply(user_input, emotion_context, session_id)
             except Exception as simple_e:
                 print(f"Error with simplified approach: {simple_e}")
         
@@ -472,7 +409,10 @@ Respond naturally and authentically. Don't use templates or rigid structures. Ju
                 "input": user_input
             })
             
-            return response.content if hasattr(response, 'content') else str(response)
+            # .text joins the content blocks newer models return; empty means blocked
+            if not response.text:
+                raise ValueError("empty reply from model")
+            return str(response.text)
         except Exception as inner_e:
             print(f"Error with LangChain approach: {inner_e}")
             
@@ -507,47 +447,15 @@ def analyze_mood(text):
         
         Reply with just one word from the options above."""
         
-        generation_config = {
-            "temperature": 0.1,  # Lower temperature for more consistent results
-            "top_p": 0.8,
-            "top_k": 10,
-            "max_output_tokens": 50,  # Just need one word
-        }
+        detected_emotion = generate_text(prompt, 0.1, _safety('BLOCK_MEDIUM_AND_ABOVE'))
         
-        # Use a more stable model for mood analysis
-        model = genai.GenerativeModel(
-            model_name="models/gemini-1.5-flash",  # More stable model
-            generation_config=generation_config,
-            safety_settings={
-                genai.types.HarmCategory.HARM_CATEGORY_HATE_SPEECH: genai.types.HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
-                genai.types.HarmCategory.HARM_CATEGORY_HARASSMENT: genai.types.HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
-                genai.types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT: genai.types.HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
-                genai.types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT: genai.types.HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
-            }
-        )
-        
-        response = model.generate_content(prompt)
-        
-        # Check if response has valid content
-        if response.candidates and len(response.candidates) > 0:
-            candidate = response.candidates[0]
-            if candidate.content and candidate.content.parts:
-                detected_emotion = candidate.content.parts[0].text.strip()
-                
-                # Validate the response is one of our expected emotions
-                valid_emotions = ['Happy', 'Sad', 'Anxious', 'Angry', 'Neutral', 'Stressed', 'Depressed']
-                if detected_emotion in valid_emotions:
-                    print(f"AI-detected emotion for '{text}': {detected_emotion}")
-                    return detected_emotion
-                else:
-                    print(f"Invalid AI emotion response: {detected_emotion}, using keyword fallback")
-                    return keyword_mood_detection(text)
-            else:
-                print(f"No content in mood analysis response. Finish reason: {candidate.finish_reason}")
-                return keyword_mood_detection(text)
-        else:
-            print("No candidates in mood analysis response")
-            return keyword_mood_detection(text)
+        # Validate the response is one of our expected emotions
+        valid_emotions = ['Happy', 'Sad', 'Anxious', 'Angry', 'Neutral', 'Stressed', 'Depressed']
+        if detected_emotion in valid_emotions:
+            print(f"AI-detected emotion for '{text}': {detected_emotion}")
+            return detected_emotion
+        print(f"Invalid AI emotion response: {detected_emotion!r}, using keyword fallback")
+        return keyword_mood_detection(text)
     
     except Exception as e:
         print(f"Error analyzing mood with AI: {e}")
