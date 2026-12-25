@@ -2,6 +2,7 @@ import os
 import time
 import random
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
 from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
 from groq import Groq
@@ -30,6 +31,18 @@ if GROQ_API_KEY:
 else:
     print("Warning: GROQ_API_KEY not found in environment variables")
 api_configured = client is not None
+
+def _within_deadline(function, seconds):
+    """Raise TimeoutError if function takes longer than this in total.
+
+    The SDK timeout applies to each network step, so it is not a total limit.
+    """
+    executor = ThreadPoolExecutor(max_workers=1)
+    try:
+        return executor.submit(function).result(timeout=seconds)
+    finally:
+        # Don't wait for a stuck request; the SDK timeout ends it later
+        executor.shutdown(wait=False)
 
 def request_reply(messages):
     """Send one chat request and return the reply text, which may be empty."""
@@ -258,7 +271,7 @@ def get_chat_response(messages, user_name=None, session_id=None):
                for m in messages[-HISTORY_MESSAGES:]]
     
     try:
-        bot_response = request_reply(prompt)
+        bot_response = _within_deadline(lambda: request_reply(prompt), REQUEST_TIMEOUT_SECONDS)
         if bot_response:
             return bot_response
         print("Empty reply from the model, using fallback")

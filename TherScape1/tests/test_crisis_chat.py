@@ -1,5 +1,9 @@
+import threading
+import time
 from types import SimpleNamespace
 
+import groq
+import httpx
 import pytest
 
 from app import routes
@@ -290,3 +294,60 @@ def test_chat_screen_shows_the_demo_notice(client):
     page = client.get("/chat").get_data(as_text=True)
 
     assert "Demo only. Use made-up messages, not personal information." in page
+
+
+def status_error(error_class, status):
+    request = httpx.Request("POST", "https://example.invalid")
+    return error_class("failed", response=httpx.Response(status, request=request), body=None)
+
+
+@pytest.mark.parametrize("error", [
+    groq.APITimeoutError(request=httpx.Request("POST", "https://example.invalid")),
+    status_error(groq.RateLimitError, 429),
+], ids=["timeout", "429"])
+def test_timeout_and_rate_limit_give_the_fallback_reply(client, monkeypatch, error):
+    calls = []
+
+    def create(**kwargs):
+        calls.append(1)
+        raise error
+
+    fake_client(monkeypatch, create)
+
+    assert HELPLINE_NOTE in reply_to(client, "I had a long day")
+    assert len(calls) == 1
+
+
+def test_a_hanging_request_is_cut_off(client, monkeypatch):
+    release = threading.Event()
+    monkeypatch.setattr(therapy_bot, "REQUEST_TIMEOUT_SECONDS", 0.2)
+    fake_client(monkeypatch, lambda **kwargs: release.wait(5))
+
+    started = time.monotonic()
+    reply = reply_to(client, "I had a long day")
+    elapsed = time.monotonic() - started
+    release.set()
+
+    assert HELPLINE_NOTE in reply
+    assert elapsed < 3
+
+
+def test_groq_client_has_a_short_timeout_and_no_retries():
+    groq_client = therapy_bot._create_client("test-key")
+
+    assert groq_client.timeout == therapy_bot.REQUEST_TIMEOUT_SECONDS
+    assert groq_client.max_retries == 0
+
+
+def test_the_key_is_never_logged(client, monkeypatch, capsys):
+    secret = "gsk_zebra_secret_value"
+    monkeypatch.setattr(therapy_bot, "GROQ_API_KEY", secret)
+
+    def create(**kwargs):
+        raise RuntimeError(f"rejected key {secret}")
+
+    fake_client(monkeypatch, create)
+    reply_to(client, "I had a long day")
+
+    output = capsys.readouterr()
+    assert secret not in output.out + output.err
