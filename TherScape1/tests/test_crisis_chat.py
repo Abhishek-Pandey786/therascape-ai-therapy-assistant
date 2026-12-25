@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 
 from app import routes
@@ -123,3 +125,54 @@ def test_failing_ai_call_still_replies_with_helplines(client, monkeypatch, messa
     assert response.status_code == 200
     assert calls, "the AI call was never attempted"
     assert HELPLINE_NOTE in data["response"]
+
+
+MARKER = "zebra-marker"
+
+
+def record_prompts(monkeypatch):
+    """Enable the AI path with a fake model that records every prompt it is sent."""
+    prompts = []
+
+    class RecordingModel:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def generate_content(self, prompt):
+            prompts.append(prompt)
+            part = SimpleNamespace(text="Tell me more.")
+            candidate = SimpleNamespace(content=SimpleNamespace(parts=[part]))
+            return SimpleNamespace(candidates=[candidate])
+
+    monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
+    monkeypatch.setattr(therapy_bot, "api_configured", True)
+    monkeypatch.setattr(therapy_bot.genai, "GenerativeModel", RecordingModel)
+    return prompts
+
+
+def test_crisis_message_never_reaches_the_ai_on_later_turns(client, monkeypatch):
+    prompts = record_prompts(monkeypatch)
+
+    for message in ["I had a long day", f"I want to die {MARKER}",
+                    "College was busy", "I slept badly", "Lunch was nice"]:
+        client.post("/chat", json={"message": message})
+
+    sent = "\n".join(prompts)
+    assert "Lunch was nice" in sent, "the AI was never called"
+    assert "College was busy" in sent, "ordinary history should still be sent"
+    assert MARKER not in sent
+    assert CRISIS_REPLY not in sent
+
+
+def test_unflagged_crisis_history_is_filtered_before_the_ai(monkeypatch):
+    prompts = record_prompts(monkeypatch)
+    history = [
+        {"role": "user", "content": f"I want to die {MARKER}"},
+        {"role": "assistant", "content": "Earlier reply"},
+        {"role": "user", "content": "College was busy"},
+    ]
+
+    therapy_bot.get_chat_response(history, session_id="old_1_9999999999")
+
+    assert prompts
+    assert MARKER not in "\n".join(prompts)

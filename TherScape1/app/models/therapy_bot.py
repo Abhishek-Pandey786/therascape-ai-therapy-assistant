@@ -3,7 +3,7 @@ import time
 import random
 import re
 from dotenv import load_dotenv
-from app.models.crisis import HELPLINE_NOTE
+from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
 import google.generativeai as genai
 from langchain_google_genai import ChatGoogleGenerativeAI # pyright: ignore[reportMissingImports]
 from langchain.prompts import PromptTemplate # type: ignore
@@ -260,8 +260,19 @@ def convert_to_langchain_messages(messages):
     
     return history
 
+def _is_crisis_turn(message):
+    """True for a crisis message or the fixed reply to it; neither may reach the AI."""
+    if message.get('crisis'):
+        return True
+    return message['role'] == 'user' and is_crisis(message['content'])
+
 def get_chat_response(messages, user_name=None, session_id=None):
     """Get response from Gemini model with session-based context (no persistent memory)"""
+    if _is_crisis_turn(messages[-1]):
+        return CRISIS_REPLY
+    # Everything sent to the AI is built from this list, so filter the history here
+    messages = [m for m in messages if not _is_crisis_turn(m)]
+    
     if not GOOGLE_API_KEY or not api_configured:
         return f"API key not configured. Please add your Google API key to the .env file.\n\n{HELPLINE_NOTE}"
     

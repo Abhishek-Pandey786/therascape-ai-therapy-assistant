@@ -114,7 +114,7 @@ def chat():
     
     # Crisis check comes first: no AI call or emotion processing for these messages
     if is_crisis(user_message):
-        session['conversation'].append({'role': 'user', 'content': user_message})
+        session['conversation'].append({'role': 'user', 'content': user_message, 'crisis': True})
         session['conversation'].append({'role': 'assistant', 'content': CRISIS_REPLY, 'crisis': True})
         session.modified = True
         return jsonify({
