@@ -870,7 +870,7 @@ def assess_crisis_risk_api():
         if crisis_risk:
             interventions = [
                 "Immediate professional support recommended",
-                "Crisis hotline: 988 (US) or local emergency services",
+                "Tele-MANAS: 14416 or 1-800-891-4416; emergency: 112",
                 "Do not leave person alone if possible",
                 "Remove potential means of self-harm",
                 "Encourage immediate mental health evaluation"

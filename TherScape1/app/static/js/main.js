@@ -1917,7 +1917,8 @@ function showCrisisSupport() {
                     <strong>I'm concerned about you.</strong>
                     <p>If you're having thoughts of self-harm, please reach out for support:</p>
                     <p>🔗 <a href="/crisis" target="_blank">Crisis support resources</a></p>
-                    <p>📞 National Suicide Prevention Lifeline: 988</p>
+                    <p>📞 Tele-MANAS: <a href="tel:14416">14416</a> or <a href="tel:18008914416">1-800-891-4416</a></p>
+                    <p>🚑 Emergency: <a href="tel:112">112</a></p>
                 </div>
             </div>
         `;
