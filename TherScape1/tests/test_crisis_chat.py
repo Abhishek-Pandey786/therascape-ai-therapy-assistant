@@ -1,6 +1,5 @@
 from types import SimpleNamespace
 
-import httpx2
 import pytest
 
 from app import routes
@@ -52,12 +51,14 @@ def forbid_ai(monkeypatch):
     monkeypatch.setattr(routes, "analyze_mood", boom)
     monkeypatch.setattr(routes, "get_chat_response", boom)
     monkeypatch.setattr(routes.mood_scene_mapper, "analyze_mood_for_backend", boom)
-    monkeypatch.setattr(therapy_bot, "generate_text", boom)
+    monkeypatch.setattr(therapy_bot, "request_reply", boom)
 
 
-def fake_client(monkeypatch, generate_content):
-    models = SimpleNamespace(generate_content=generate_content)
-    monkeypatch.setattr(therapy_bot, "client", SimpleNamespace(models=models))
+def fake_client(monkeypatch, create):
+    completions = SimpleNamespace(create=create)
+    monkeypatch.setattr(therapy_bot, "api_configured", True)
+    monkeypatch.setattr(therapy_bot, "client",
+                        SimpleNamespace(chat=SimpleNamespace(completions=completions)))
 
 
 @pytest.mark.parametrize("message", CRISIS_MESSAGES)
@@ -120,33 +121,33 @@ def test_failing_ai_call_still_replies_with_helplines(client, monkeypatch, messa
         calls.append(1)
         raise RuntimeError("404 model not found")
 
-    monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
-    monkeypatch.setattr(therapy_bot, "api_configured", True)
-    monkeypatch.setattr(therapy_bot, "model", None)
     fake_client(monkeypatch, failing_call)
 
     response = client.post("/chat", json={"message": message})
 
     data = response.get_json()
     assert response.status_code == 200
-    assert calls, "the AI call was never attempted"
+    assert len(calls) == 1, "exactly one AI request, with no second route"
     assert HELPLINE_NOTE in data["response"]
 
 
 MARKER = "zebra-marker"
 
 
+def model_reply(text):
+    message = SimpleNamespace(content=text)
+    return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
 def record_prompts(monkeypatch):
     """Enable the AI path with a fake model that records every prompt it is sent."""
     prompts = []
 
-    def generate_content(**kwargs):
-        prompts.append(kwargs["contents"])
-        return SimpleNamespace(text="Tell me more.")
+    def create(**kwargs):
+        prompts.append("\n".join(m["content"] for m in kwargs["messages"]))
+        return model_reply("Tell me more.")
 
-    monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
-    monkeypatch.setattr(therapy_bot, "api_configured", True)
-    fake_client(monkeypatch, generate_content)
+    fake_client(monkeypatch, create)
     return prompts
 
 
@@ -235,72 +236,32 @@ def test_one_session_does_not_affect_another(client, monkeypatch):
         assert reply_to(other, "College was busy") == "Tell me more."
 
 
-def dangerous_threshold(settings):
-    return {s.category.value: s.threshold.value
-            for s in settings}["HARM_CATEGORY_DANGEROUS_CONTENT"]
+def test_one_ai_call_per_chat_message(client, monkeypatch):
+    prompts = record_prompts(monkeypatch)
+
+    for message in ["The library opens at nine", "I feel so stressed", "hello"]:
+        client.post("/chat", json={"message": message})
+
+    assert len(prompts) == 3
 
 
-def test_every_direct_call_blocks_dangerous_content_at_medium(client, monkeypatch):
-    configs = []
+def test_mood_endpoints_never_call_the_ai(client, monkeypatch):
+    prompts = record_prompts(monkeypatch)
 
-    def generate_content(**kwargs):
-        configs.append(kwargs["config"])
-        return SimpleNamespace(text="Tell me more.")
+    client.post("/api/mood-analysis", json={"text": "The library opens at nine"})
 
-    monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
-    monkeypatch.setattr(therapy_bot, "api_configured", True)
-    fake_client(monkeypatch, generate_content)
-
-    client.post("/chat", json={"message": "I had a long day"})
-
-    assert len(configs) >= 2, "expected the mood call and the reply call"
-    for config in configs:
-        assert dangerous_threshold(config.safety_settings) == "BLOCK_MEDIUM_AND_ABOVE"
+    assert prompts == []
 
 
-def test_langchain_route_has_the_same_filter():
-    settings = therapy_bot._langchain_model("test-key").safety_settings
-    thresholds = {c.value: t.value for c, t in settings.items()}
+def test_user_name_is_not_sent_to_the_model(client, monkeypatch):
+    prompts = record_prompts(monkeypatch)
 
-    assert thresholds["HARM_CATEGORY_DANGEROUS_CONTENT"] == "BLOCK_MEDIUM_AND_ABOVE"
+    client.post("/chat", json={"message": "hello", "userName": "Zebraname"})
+
+    assert prompts and "Zebraname" not in prompts[0]
 
 
-def test_blocked_reply_falls_back_with_helplines(client, monkeypatch):
-    monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
-    monkeypatch.setattr(therapy_bot, "api_configured", True)
-    fake_client(monkeypatch, lambda **kwargs: SimpleNamespace(text=None))
+def test_empty_reply_falls_back_with_helplines(client, monkeypatch):
+    fake_client(monkeypatch, lambda **kwargs: model_reply(None))
 
     assert HELPLINE_NOTE in reply_to(client, "I had a long day")
-
-
-def test_timeout_gives_the_fallback_reply_without_trying_again(monkeypatch):
-    calls = []
-
-    def time_out(**kwargs):
-        calls.append(1)
-        raise httpx2.ReadTimeout("timed out")
-
-    class UnusedModel:
-        def __getattr__(self, name):
-            raise AssertionError("the LangChain route ran after a timeout")
-
-    monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
-    monkeypatch.setattr(therapy_bot, "api_configured", True)
-    monkeypatch.setattr(therapy_bot, "model", UnusedModel())
-    fake_client(monkeypatch, time_out)
-
-    reply = therapy_bot.get_chat_response(
-        [{"role": "user", "content": "I had a long day"}], session_id="t_1_9999999999")
-
-    assert HELPLINE_NOTE in reply
-    assert len(calls) == 1
-
-
-def test_clients_have_a_timeout_and_no_retries():
-    options = therapy_bot._create_client("test-key")._api_client._http_options
-    langchain_model = therapy_bot._langchain_model("test-key")
-
-    assert options.timeout == therapy_bot.REQUEST_TIMEOUT_SECONDS * 1000
-    assert options.retry_options.attempts == 1
-    assert langchain_model.timeout == therapy_bot.REQUEST_TIMEOUT_SECONDS
-    assert langchain_model.max_retries == 1

@@ -6,12 +6,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Check for API key
-api_key = os.getenv('GOOGLE_API_KEY')
-if api_key and api_key != 'your_google_api_key_here':
-    print("✅ Google API key loaded")
+api_key = os.getenv('GROQ_API_KEY')
+if api_key and api_key != 'your_groq_api_key_here':
+    print("✅ Groq API key loaded")
 else:
-    print("⚠️  WARNING: GOOGLE_API_KEY not set or using default value.")
-    print("Please set your Gemini API key in the .env file.")
+    print("⚠️  WARNING: GROQ_API_KEY not set or using default value.")
+    print("Please set your Groq API key in the .env file.")
     print("The application will run but AI features will be limited.")
 
 app = create_app()

@@ -4,74 +4,46 @@ import random
 import re
 from dotenv import load_dotenv
 from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
-from google import genai
-from google.genai import types
-from langchain_google_genai import ChatGoogleGenerativeAI # pyright: ignore[reportMissingImports]
-from langchain_core.prompts import PromptTemplate # type: ignore
+from groq import Groq
 
 # Load environment variables
 load_dotenv()
 
-# Google API Key - Load from environment variables
-GOOGLE_API_KEY = os.getenv('GOOGLE_API_KEY')
+GROQ_API_KEY = os.getenv('GROQ_API_KEY')
 
-# The only place the model is chosen; override with GEMINI_MODEL
-MODEL_NAME = os.getenv('GEMINI_MODEL') or 'gemini-3.8-flash'
+# The only place the model is chosen; override with GROQ_MODEL
+MODEL_NAME = os.getenv('GROQ_MODEL') or 'openai/gpt-oss-120b'
 
-# Per request, with no automatic retries so this is the real limit
-REQUEST_TIMEOUT_SECONDS = 15
+REQUEST_TIMEOUT_SECONDS = 8
+# Only recent turns are sent, to stay within the free tokens-per-minute limit
+HISTORY_MESSAGES = 6
+MAX_MESSAGE_CHARS = 2000
 
 def _create_client(api_key, **options):
-    return genai.Client(api_key=api_key, http_options=types.HttpOptions(
-        timeout=REQUEST_TIMEOUT_SECONDS * 1000,
-        retry_options=types.HttpRetryOptions(attempts=1),
-        **options,
-    ))
-
-def _is_timeout(error):
-    # 504 is the server giving up on the deadline we sent
-    return 'timeout' in type(error).__name__.lower() or getattr(error, 'code', None) == 504
-
-def _safety(other_threshold='BLOCK_ONLY_HIGH'):
-    """Dangerous content is always blocked at medium and above.
-
-    The Developer API has no separate self-harm category; this is the filter
-    that applies to it. The code check in crisis.py is the main protection.
-    """
-    settings = {
-        'HARM_CATEGORY_HATE_SPEECH': other_threshold,
-        'HARM_CATEGORY_HARASSMENT': other_threshold,
-        'HARM_CATEGORY_SEXUALLY_EXPLICIT': other_threshold,
-        'HARM_CATEGORY_DANGEROUS_CONTENT': 'BLOCK_MEDIUM_AND_ABOVE',
-    }
-    return [types.SafetySetting(category=category, threshold=threshold)
-            for category, threshold in settings.items()]
+    # No automatic retries: one chat message means at most one request
+    return Groq(api_key=api_key, timeout=REQUEST_TIMEOUT_SECONDS, max_retries=0, **options)
 
 # Creating the client makes no API call; a bad key shows up as a failed request
 client = None
-if GOOGLE_API_KEY:
-    try:
-        client = _create_client(GOOGLE_API_KEY)
-    except Exception as e:
-        print(f"Error configuring Gemini API: {e}")
+if GROQ_API_KEY:
+    client = _create_client(GROQ_API_KEY)
 else:
-    print("Warning: GOOGLE_API_KEY not found in environment variables")
+    print("Warning: GROQ_API_KEY not found in environment variables")
 api_configured = client is not None
 
-def generate_text(prompt, temperature, safety_settings):
-    """Return the model's reply, or an empty string if it was blocked or empty."""
-    response = client.models.generate_content(
+def request_reply(messages):
+    """Send one chat request and return the reply text, which may be empty."""
+    options = {}
+    if MODEL_NAME.startswith('openai/gpt-oss'):
+        options = {'reasoning_effort': 'low', 'include_reasoning': False}
+    response = client.chat.completions.create(
         model=MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            temperature=temperature,
-            # The limit includes thinking tokens, so leave room for both
-            max_output_tokens=2048,
-            thinking_config=types.ThinkingConfig(thinking_level='low'),
-            safety_settings=safety_settings,
-        ),
+        messages=messages,
+        temperature=0.7,
+        max_completion_tokens=800,
+        **options,
     )
-    return (response.text or '').strip()
+    return (response.choices[0].message.content or '').strip()
 
 # Define enhanced therapist persona with structured, empathetic approach
 THERAPIST_PROMPT = """You are TheraScape, a compassionate, structured, and empathetic therapy assistant. 
@@ -110,26 +82,6 @@ Example Response Structure:
 - End with encouragement: "You're not alone in this" or "I'm here to support you through this"
 
 Always respond with genuine warmth, professional boundaries, and focus on the user's wellbeing."""
-
-def _langchain_model(api_key):
-    return ChatGoogleGenerativeAI(
-        model=MODEL_NAME,
-        temperature=0.6,
-        max_output_tokens=2048,
-        thinking_level='low',
-        google_api_key=api_key,
-        timeout=REQUEST_TIMEOUT_SECONDS,
-        max_retries=1,  # total attempts
-        safety_settings={s.category: s.threshold for s in _safety()},
-    )
-
-# LangChain client, used as a second route if the direct call fails
-model = None
-if api_configured:
-    try:
-        model = _langchain_model(GOOGLE_API_KEY)
-    except Exception as e:
-        print(f"Error initializing Gemini model: {e}")
 
 # Simple session-based conversation tracking (no persistent memory)
 current_session_memory = {}
@@ -260,27 +212,6 @@ BACKUP_RESPONSES = [
     "Whatever brought you here today, I'm glad you reached out. Sometimes we need someone to simply witness our experience without judgment, and that's what I'm here for. You're not alone in whatever you're facing. What would feel most important for us to focus on together?"
 ]
 
-def convert_to_langchain_messages(messages):
-    """Convert our messages to the format expected by LangChain"""
-    history = []
-    
-    for message in messages:
-        if message['role'] == 'user':
-            # Add emotional context if available
-            if 'emotionalContext' in message:
-                emotional_context = f"""
-                [EMOTIONAL CONTEXT:
-                Text sentiment: {message['emotionalContext']}
-                ]
-                """
-                history.append({"role": "user", "content": message['content'], "system": emotional_context})
-            else:
-                history.append({"role": "user", "content": message['content']})
-        else:
-            history.append({"role": "assistant", "content": message['content']})
-    
-    return history
-
 def _is_crisis_turn(message):
     """True for a crisis message or the fixed reply to it; neither may reach the AI."""
     if message.get('crisis'):
@@ -288,164 +219,44 @@ def _is_crisis_turn(message):
     return message['role'] == 'user' and is_crisis(message['content'])
 
 def get_chat_response(messages, user_name=None, session_id=None):
-    """Get response from Gemini model with session-based context (no persistent memory)"""
+    """Get one reply from the model for the latest message.
+
+    user_name is accepted for callers but never sent to the model.
+    """
     if _is_crisis_turn(messages[-1]):
         return CRISIS_REPLY
     # Everything sent to the AI is built from this list, so filter the history here
     messages = [m for m in messages if not _is_crisis_turn(m)]
     
-    if not GOOGLE_API_KEY or not api_configured:
-        return f"API key not configured. Please add your Google API key to the .env file.\n\n{HELPLINE_NOTE}"
+    if not api_configured:
+        return f"API key not configured. Please add your Groq API key to the .env file.\n\n{HELPLINE_NOTE}"
     
     # Clean up old sessions periodically
     cleanup_old_sessions()
     
-    # Generate a unique session ID if not present
     if session_id is None:
-        import time
         session_id = f"auto_{int(time.time())}"
     
-    # Only store current session data (not persistent across app restarts)
-    if session_id not in current_session_memory:
-        current_session_memory[session_id] = []
+    # The canned fallback reads this to avoid repeating itself
+    current_session_memory[session_id] = list(messages)
     
-    # Add current messages to session memory
-    for message in messages:
-        if message not in current_session_memory[session_id]:
-            current_session_memory[session_id].append(message)
-    
-    # Extract user's latest message
     user_input = messages[-1]['content']
+    emotion_context = messages[-1].get('emotionalContext', 'Neutral')
     
-    # Personalized greeting if this is the first message
-    personalized_greeting = ""
-    if user_name and len(messages) <= 2:  # 1 user + 1 bot message
-        personalized_greeting = f"Greet the user by name ({user_name}) in a warm, welcoming way at the start of the conversation."
+    system = f"{THERAPIST_PROMPT}\n\nDetected mood (a keyword guess, may be wrong): {emotion_context}\nReply in 3-5 sentences."
+    prompt = [{'role': 'system', 'content': system}]
+    prompt += [{'role': m['role'], 'content': m['content'][:MAX_MESSAGE_CHARS]}
+               for m in messages[-HISTORY_MESSAGES:]]
     
-    # Try with direct Gemini API first
     try:
-        # Get detected emotion for context
-        emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-        
-        # Build conversation context ONLY from current session
-        conversation_context = ""
-        if len(current_session_memory[session_id]) > 1:
-            # Get the last few messages for context from THIS session only
-            recent_messages = current_session_memory[session_id][-3:]  # Last 3 messages
-            conversation_context = "\nRecent conversation:\n"
-            for msg in recent_messages:
-                role = "User" if msg['role'] == 'user' else "Assistant"
-                conversation_context += f"{role}: {msg['content']}\n"
-            # Get the last few messages for context
-            recent_messages = current_session_memory[session_id][-3:]  # Last 3 messages
-            conversation_context = "\nRecent conversation:\n"
-            for msg in recent_messages:
-                role = "User" if msg['role'] == 'user' else "Assistant"
-                conversation_context += f"{role}: {msg['content']}\n"
-        
-        # Create enhanced therapeutic conversation prompt
-        if conversation_context:
-            # Build on the conversation with structured approach
-            full_prompt = f"""
-{THERAPIST_PROMPT}
-
-{personalized_greeting}
-{conversation_context}
-
-Current user message: "{user_input}"
-Detected emotion: {emotion_context}
-
-Respond using the structured therapeutic approach:
-1. Acknowledge their emotion with empathy
-2. Validate their experience 
-3. Explore gently with a thoughtful question
-4. Offer support, insight, or coping strategy if appropriate
-5. End with encouragement and openness
-
-Keep responses warm, professional, and focused on their emotional wellbeing. Aim for 3-5 sentences that feel natural and supportive.
-"""
-        else:
-            # First message - welcoming therapeutic introduction
-            full_prompt = f"""
-{THERAPIST_PROMPT}
-
-{personalized_greeting}
-User's first message: "{user_input}"
-Detected emotion: {emotion_context}
-
-This is the beginning of a therapeutic conversation. Respond with:
-1. A warm, professional greeting (use their name if provided)
-2. Acknowledge their emotion with validation
-3. Create a safe, welcoming space
-4. Ask an open, gentle question to understand their needs
-5. Convey genuine care and availability
-
-Keep it warm, professional, and inviting. 3-4 sentences that establish trust and support.
-"""
-        
-        bot_response = generate_text(full_prompt, 0.7, _safety())
+        bot_response = request_reply(prompt)
         if bot_response:
             return bot_response
-        print("No content in response, using smart fallback")
-        return _fallback_reply(user_input, emotion_context, session_id)
+        print("Empty reply from the model, using fallback")
     except Exception as e:
-        print(f"Error with Gemini API: {e}")
-        # After a timeout, reply now rather than making the user wait again
-        if _is_timeout(e):
-            return _fallback_reply(user_input, emotion_context, session_id)
-        # Check if it's a quota error
-        if "quota" in str(e).lower() or "429" in str(e):
-            print("Quota exceeded, using simplified approach")
-            # Try a simpler approach with context awareness
-            try:
-                # Build context summary from conversation
-                context_summary = ""
-                if len(current_session_memory[session_id]) > 1:
-                    user_messages = [msg['content'] for msg in current_session_memory[session_id] if msg['role'] == 'user']
-                    context_summary = f"User has previously shared: {' | '.join(user_messages[-3:])}"
-                
-                simple_prompt = f"""
-You are a compassionate friend having a natural conversation with someone who wants to talk.
-
-{context_summary}
-
-Current user message: "{user_input}"
-
-Respond naturally and authentically. Don't use templates or rigid structures. Just be genuinely supportive and interested in what they're sharing. Let the conversation flow naturally like you would with a good friend.
-"""
-                bot_response = generate_text(simple_prompt, 0.7, _safety())
-                if bot_response:
-                    return bot_response
-                return _fallback_reply(user_input, emotion_context, session_id)
-            except Exception as simple_e:
-                print(f"Error with simplified approach: {simple_e}")
-        
-        # Try LangChain approach as a fallback
-        try:
-            # Create a prompt template with the therapist persona
-            prompt = PromptTemplate(
-                input_variables=["input"],
-                template=f"{THERAPIST_PROMPT}\n\nUser: {{input}}\n\nRespond naturally and authentically with validation and support. Ask thoughtful questions to encourage dialogue. Provide complete, helpful responses."
-            )
-            
-            # Use the modern RunnableSequence approach instead of deprecated LLMChain
-            chain = prompt | model
-            
-            # Get response from the model
-            response = chain.invoke({
-                "input": user_input
-            })
-            
-            # .text joins the content blocks newer models return; empty means blocked
-            if not response.text:
-                raise ValueError("empty reply from model")
-            return str(response.text)
-        except Exception as inner_e:
-            print(f"Error with LangChain approach: {inner_e}")
-            
-            # Use sentiment-appropriate response as last resort
-            emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-            return _fallback_reply(user_input, emotion_context, session_id)
+        # Log the type and status only; error text could contain request details
+        print(f"Groq request failed: {type(e).__name__} {getattr(e, 'status_code', '')}")
+    return _fallback_reply(user_input, emotion_context, session_id)
 
 def _fallback_reply(user_input, emotion, session_id):
     """Canned reply used when the AI call fails, so it carries the helpline numbers."""
@@ -453,41 +264,8 @@ def _fallback_reply(user_input, emotion, session_id):
     return f"{reply}\n\n{HELPLINE_NOTE}"
 
 def analyze_mood(text):
-    """Analyze the mood/sentiment from text with retry mechanism"""
-    if not GOOGLE_API_KEY or not api_configured:
-        return keyword_mood_detection(text)
-    
-    # First try keyword-based detection for simple cases
-    keyword_result = keyword_mood_detection(text)
-    
-    # If keyword detection finds something specific, use it
-    if keyword_result != "Neutral":
-        print(f"Keyword-based emotion detected: {keyword_result}")
-        return keyword_result
-    
-    # For neutral cases, try AI analysis with simplified prompt
-    try:
-        # Simplified, safer prompt that's less likely to trigger safety filters
-        prompt = f"""Classify this text emotion: "{text}"
-        
-        Options: Happy, Sad, Anxious, Angry, Neutral, Stressed, Depressed
-        
-        Reply with just one word from the options above."""
-        
-        detected_emotion = generate_text(prompt, 0.1, _safety('BLOCK_MEDIUM_AND_ABOVE'))
-        
-        # Validate the response is one of our expected emotions
-        valid_emotions = ['Happy', 'Sad', 'Anxious', 'Angry', 'Neutral', 'Stressed', 'Depressed']
-        if detected_emotion in valid_emotions:
-            print(f"AI-detected emotion for '{text}': {detected_emotion}")
-            return detected_emotion
-        print(f"Invalid AI emotion response: {detected_emotion!r}, using keyword fallback")
-        return keyword_mood_detection(text)
-    
-    except Exception as e:
-        print(f"Error analyzing mood with AI: {e}")
-        # Always fall back to keyword-based detection
-        return keyword_mood_detection(text)
+    """Label the mood with keyword rules; no AI call."""
+    return keyword_mood_detection(text)
 
 def combine_emotional_context(text):
     """Combine emotional analyses into a single context"""

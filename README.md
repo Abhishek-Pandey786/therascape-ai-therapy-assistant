@@ -1,17 +1,17 @@
 # TheraScape: AI-Powered Therapy Assistant
 
-![TheraScape Architecture](https://img.shields.io/badge/Architecture-Microservices-blue) ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white) ![Flask](https://img.shields.io/badge/Flask-3.1.1-lightgrey?logo=flask) ![Java](https://img.shields.io/badge/Java-17-orange?logo=java) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5.3-brightgreen?logo=spring) ![MongoDB](https://img.shields.io/badge/MongoDB-Latest-green?logo=mongodb) ![Gemini AI](https://img.shields.io/badge/AI-Google_Gemini-blue)
+![TheraScape Architecture](https://img.shields.io/badge/Architecture-Microservices-blue) ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white) ![Flask](https://img.shields.io/badge/Flask-3.1.1-lightgrey?logo=flask) ![Java](https://img.shields.io/badge/Java-17-orange?logo=java) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5.3-brightgreen?logo=spring) ![MongoDB](https://img.shields.io/badge/MongoDB-Latest-green?logo=mongodb) ![Groq AI](https://img.shields.io/badge/AI-Groq-blue)
 
 ## Project Overview
 
-TheraScape is a microservice-based AI therapy assistant designed to provide emotional support, mood tracking, and personalized therapeutic video recommendations. It serves individuals seeking on-demand mental health tools and crisis management strategies. The system leverages Google's Gemini LLM for dynamic, context-aware conversational therapy and a robust Java Spring Boot backend for secure data persistence, user management, and algorithmic video curation. The platform processes emotional signals in real-time to adjust therapeutic techniques, achieving a personalized mental health care experience.
+TheraScape is a microservice-based AI therapy assistant designed to provide emotional support, mood tracking, and personalized therapeutic video recommendations. It serves individuals seeking on-demand mental health tools and crisis management strategies. The system uses a Groq-hosted LLM for dynamic, context-aware conversational therapy and a robust Java Spring Boot backend for secure data persistence, user management, and algorithmic video curation. The platform processes emotional signals in real-time to adjust therapeutic techniques, achieving a personalized mental health care experience.
 
 ## Architecture Diagram
 
 ```mermaid
 graph TD
     A[User / Web Browser] -->|HTTP / REST| B[Flask Frontend Gateway]
-    B -->|Generative AI API| C[Google Gemini LLM]
+    B -->|Generative AI API| C[Groq LLM]
     B -->|REST API & JWT| D[Java Spring Boot Backend]
     D -->|Spring Data MongoDB| E[(MongoDB Database)]
     
@@ -36,7 +36,7 @@ graph TD
 
 ## Key Features
 
-* **Context-Aware AI Chatbot** — Conversational agent powered by Google Gemini and LangChain that maintains session history to provide dynamic emotional support.
+* **Context-Aware AI Chatbot** — Conversational agent powered by a Groq-hosted model that maintains session history to provide dynamic emotional support.
 * **Real-Time Mood Analysis** — Evaluates user inputs for emotional context, categorizing them into predefined mood states and extracting intensity scores to guide responses.
 * **Algorithmic Video Recommendations** — Curates therapeutic video content (e.g., mindfulness, breathing exercises) based on the user's current emotional state, historical preferences, and crisis risk.
 * **Secure User Authentication** — JWT-based authentication system managed by Spring Security, ensuring private conversations and secure storage of mood history.
@@ -49,7 +49,7 @@ graph TD
 | **Frontend Gateway** | Python 3, Flask 3.1.1, HTML/CSS/JS, Jinja2 |
 | **Backend Services** | Java 17, Spring Boot 3.5.3, Spring Security, JWT |
 | **Database** | MongoDB (Spring Data MongoDB) |
-| **AI / ML** | Google Generative AI (Gemini), LangChain |
+| **AI / ML** | Groq API (openai/gpt-oss-120b) |
 | **Build & Tooling** | Maven, dotenv, CORS |
 
 ## Project Structure
@@ -134,8 +134,8 @@ TherapyBot/
 ### Python Gateway (`TherScape1/.env`)
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `GOOGLE_API_KEY` | Gemini API token for AI generation | `AIzaSy...` |
-| `GEMINI_MODEL` | Gemini model to use (optional) | `gemini-3.8-flash` |
+| `GROQ_API_KEY` | Groq API key for AI replies | `gsk_...` |
+| `GROQ_MODEL` | Groq model to use (optional) | `openai/gpt-oss-120b` |
 | `SECRET_KEY` | Flask session encryption key | `super-secret-key` |
 | `JAVA_BACKEND_URL` | Base URL for Spring Boot backend | `http://localhost:8080` |
 | `ENABLE_JAVA_BACKEND` | Feature flag to proxy to backend | `true` |
@@ -175,7 +175,7 @@ TherapyBot/
    
    # Set up your .env file
    cp .env.example .env
-   # Add your GOOGLE_API_KEY to .env
+   # Add your GROQ_API_KEY to .env
    
    python run.py
    ```
@@ -183,7 +183,7 @@ TherapyBot/
 
 ## Known Limitations
 
-- Real-time interaction latency is dependent on the external Gemini API response times.
+- Real-time interaction latency is dependent on the external Groq API response times.
 - The `mood_scene_mapper` currently relies on predefined heuristic rules and static embeddings rather than a dynamically trained sequence classification model.
 - No rate limiting is currently implemented on the Flask public endpoints.
 - MongoDB deployment assumes a local instance and lacks a formal migration or seeding script for the `enhanced_videos` collection in fresh environments.
