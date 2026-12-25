@@ -520,23 +520,29 @@ function addCrisisNotice(text, speak = true) {
     body.appendChild(reply);
 
     const calls = document.createElement('p');
+    calls.className = 'crisis-calls';
     [['14416', 'Call Tele-MANAS 14416'], ['18008914416', 'Call 1-800-891-4416'], ['112', 'Call 112']]
         .forEach(([number, label]) => {
             const link = document.createElement('a');
             link.href = `tel:${number}`;
             link.textContent = label;
-            link.style.marginRight = '16px';
             calls.appendChild(link);
         });
     body.appendChild(calls);
 
     notice.appendChild(body);
     chatMessages.appendChild(notice);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+    scrollToCrisisNotice(notice);
 
     if (speak) {
         speakResponse(text);
     }
+}
+
+// Bring the block's top into view; if it is last and fits, all of it shows
+function scrollToCrisisNotice(notice) {
+    const chatMessages = document.getElementById('chatMessages');
+    chatMessages.scrollTop += notice.getBoundingClientRect().top - chatMessages.getBoundingClientRect().top;
 }
 
 // Clear the "Analyzing..." state when a message gets no mood result
@@ -1168,7 +1174,12 @@ window.addEventListener('resize', function() {
     // Recalculate any layout-dependent elements
     const chatMessages = document.getElementById('chatMessages');
     if (chatMessages) {
-        chatMessages.scrollTop = chatMessages.scrollHeight;
+        const last = chatMessages.lastElementChild;
+        if (last && last.classList.contains('crisis-support-notice')) {
+            scrollToCrisisNotice(last);
+        } else {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
     }
 });
 
@@ -1923,7 +1934,7 @@ function showCrisisSupport() {
             </div>
         `;
         chatMessages.appendChild(crisisDiv);
-        chatMessages.scrollTop = chatMessages.scrollHeight;
+        scrollToCrisisNotice(crisisDiv);
     }
 }
 
