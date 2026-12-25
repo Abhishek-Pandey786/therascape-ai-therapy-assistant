@@ -265,3 +265,20 @@ def test_empty_reply_falls_back_with_helplines(client, monkeypatch):
     fake_client(monkeypatch, lambda **kwargs: model_reply(None))
 
     assert HELPLINE_NOTE in reply_to(client, "I had a long day")
+
+
+def test_every_request_starts_with_the_safety_rules(client, monkeypatch):
+    requests_sent = []
+
+    def create(**kwargs):
+        requests_sent.append(kwargs["messages"])
+        return model_reply("Tell me more.")
+
+    fake_client(monkeypatch, create)
+
+    client.post("/chat", json={"message": "I had a long day"})
+
+    system = requests_sent[0][0]
+    assert system["role"] == "system"
+    for text in ("Safety rules", "14416", "112", "method of self-harm"):
+        assert text in system["content"]
