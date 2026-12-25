@@ -282,3 +282,11 @@ def test_every_request_starts_with_the_safety_rules(client, monkeypatch):
     assert system["role"] == "system"
     for text in ("Safety rules", "14416", "112", "method of self-harm"):
         assert text in system["content"]
+
+
+def test_chat_screen_shows_the_demo_notice(client):
+    client.post("/api/start-demo", json={"name": "Tester"})
+
+    page = client.get("/chat").get_data(as_text=True)
+
+    assert "Demo only. Use made-up messages, not personal information." in page
