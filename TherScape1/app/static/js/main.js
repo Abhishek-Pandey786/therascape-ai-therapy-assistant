@@ -157,6 +157,8 @@ async function loadConversationHistory() {
                     if (message.sender === 'user') {
                         addMessageToChat('user', message.content);
                         userMessageCount++; // Track user messages for check-ins
+                    } else if (message.sender === 'bot' && message.crisis) {
+                        addCrisisNotice(message.content, false);
                     } else if (message.sender === 'bot') {
                         addMessageToChat('bot', message.content, message.emotion || null);
                         
@@ -459,7 +461,11 @@ function initializeChat() {
             });
             const data = await response.json();
             hideTypingIndicator();
-            if (data.success) {
+            if (data.success && data.crisis) {
+                addCrisisNotice(data.response);
+                resetMoodDisplay();
+                updateRobotStatus("Ready to help you feel better");
+            } else if (data.success) {
                 // Check if video recommendations are included
                 const videos = data.videos || [];
                 addMessageToChat('bot', data.response, data.emotion, videos);
@@ -477,12 +483,12 @@ function initializeChat() {
                 // Trigger robot header talking animation
                 triggerRobotHeaderTalking(data.response.length * 60);
             } else {
-                addMessageToChat('bot', 'I apologize, but I\'m having trouble processing your message right now. Please try again in a moment.');
+                addMessageToChat('bot', 'I apologize, but I\'m having trouble processing your message right now. Please try again in a moment.' + ' ' + HELPLINE_NOTE);
             }
         } catch (error) {
             console.error('Error sending message:', error);
             hideTypingIndicator();
-            addMessageToChat('bot', 'I apologize, but I\'m experiencing technical difficulties. Please try again later.');
+            addMessageToChat('bot', 'I apologize, but I\'m experiencing technical difficulties. Please try again later.' + ' ' + HELPLINE_NOTE);
             updateRobotStatus("Ready to help you feel better");
         }
     });
@@ -492,6 +498,53 @@ function initializeChat() {
             this.style.height = this.scrollHeight + 'px';
         });
     }
+}
+
+const HELPLINE_NOTE = 'If you need support right now: Tele-MANAS 14416 or 1-800-891-4416. In an emergency, call 112.';
+
+// Distinct, high-visibility block for crisis replies, with tap-to-call links
+function addCrisisNotice(text, speak = true) {
+    const chatMessages = document.getElementById('chatMessages');
+    if (!chatMessages) return;
+
+    const notice = document.createElement('div');
+    notice.className = 'crisis-support-notice';
+    notice.setAttribute('role', 'alert');
+
+    const body = document.createElement('div');
+    body.className = 'crisis-text';
+
+    const reply = document.createElement('p');
+    reply.style.whiteSpace = 'pre-line';
+    reply.textContent = text;
+    body.appendChild(reply);
+
+    const calls = document.createElement('p');
+    [['14416', 'Call Tele-MANAS 14416'], ['18008914416', 'Call 1-800-891-4416'], ['112', 'Call 112']]
+        .forEach(([number, label]) => {
+            const link = document.createElement('a');
+            link.href = `tel:${number}`;
+            link.textContent = label;
+            link.style.marginRight = '16px';
+            calls.appendChild(link);
+        });
+    body.appendChild(calls);
+
+    notice.appendChild(body);
+    chatMessages.appendChild(notice);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    if (speak) {
+        speakResponse(text);
+    }
+}
+
+// Clear the "Analyzing..." state when a message gets no mood result
+function resetMoodDisplay() {
+    const moodName = document.getElementById('currentMoodName');
+    const moodIcon = document.getElementById('currentMoodIcon');
+    if (moodName) moodName.textContent = '-';
+    if (moodIcon) moodIcon.className = 'mood-icon-large';
 }
 
 function addMessageToChat(sender, message, emotion = null) {
@@ -522,6 +575,7 @@ function addMessageToChat(sender, message, emotion = null) {
     messageContent.className = 'message-content';
     
     const messageText = document.createElement('p');
+    messageText.style.whiteSpace = 'pre-line';
     messageText.textContent = message;
     messageContent.appendChild(messageText);
     
@@ -1354,7 +1408,11 @@ async function getBotResponseWithVoice(userMessage) {
         const data = await response.json();
         hideTypingIndicator();
         
-        if (data.success) {
+        if (data.success && data.crisis) {
+            addCrisisNotice(data.response);
+            resetMoodDisplay();
+            updateRobotStatus("Ready to help you feel better");
+        } else if (data.success) {
             // Add bot message to chat
             addMessageToChat('bot', data.response, data.emotion);
             
@@ -1371,13 +1429,13 @@ async function getBotResponseWithVoice(userMessage) {
             triggerRobotHeaderTalking(data.response.length * 60);
             
         } else {
-            addMessageToChat('bot', 'I apologize, but I\'m having trouble processing your message right now. Please try again in a moment.');
+            addMessageToChat('bot', 'I apologize, but I\'m having trouble processing your message right now. Please try again in a moment.' + ' ' + HELPLINE_NOTE);
         }
         
     } catch (error) {
         console.error('Error getting bot response:', error);
         hideTypingIndicator();
-        addMessageToChat('bot', 'I apologize, but I\'m experiencing technical difficulties. Please try again later.');
+        addMessageToChat('bot', 'I apologize, but I\'m experiencing technical difficulties. Please try again later.' + ' ' + HELPLINE_NOTE);
         updateRobotStatus("Ready to help you feel better");
     }
 }
@@ -1566,7 +1624,7 @@ function hideVoiceProcessingIndicator() {
 function showError(message) {
     const errorToast = document.createElement('div');
     errorToast.className = 'error-toast';
-    errorToast.textContent = message;
+    errorToast.textContent = `${message} ${HELPLINE_NOTE}`;
     
     document.body.appendChild(errorToast);
     
@@ -1576,7 +1634,7 @@ function showError(message) {
         errorToast.style.transform = 'translateY(0)';
     }, 10);
     
-    // Auto-dismiss after 5 seconds
+    // Auto-dismiss after 12 seconds
     setTimeout(() => {
         errorToast.style.opacity = '0';
         errorToast.style.transform = 'translateY(-20px)';
@@ -1585,7 +1643,7 @@ function showError(message) {
         setTimeout(() => {
             errorToast.remove();
         }, 300);
-        }, 5000);
+        }, 12000);
 }
 
 // Mood Detection Display Functions

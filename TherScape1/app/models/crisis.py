@@ -14,6 +14,11 @@ CRISIS_REPLY = (
     "If you can, reach out to someone you trust and ask them to stay with you."
 )
 
+HELPLINE_NOTE = (
+    "If you need support right now: Tele-MANAS 14416 or 1-800-891-4416. "
+    "In an emergency, call 112."
+)
+
 _PATTERNS = [
     # suicidal thoughts
     r"suicid(e|al)",

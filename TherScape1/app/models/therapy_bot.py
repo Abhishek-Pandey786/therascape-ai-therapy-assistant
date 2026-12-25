@@ -3,6 +3,7 @@ import time
 import random
 import re
 from dotenv import load_dotenv
+from app.models.crisis import HELPLINE_NOTE
 import google.generativeai as genai
 from langchain_google_genai import ChatGoogleGenerativeAI # pyright: ignore[reportMissingImports]
 from langchain.prompts import PromptTemplate # type: ignore
@@ -262,7 +263,7 @@ def convert_to_langchain_messages(messages):
 def get_chat_response(messages, user_name=None, session_id=None):
     """Get response from Gemini model with session-based context (no persistent memory)"""
     if not GOOGLE_API_KEY or not api_configured:
-        return "API key not configured. Please add your Google API key to the .env file."
+        return f"API key not configured. Please add your Google API key to the .env file.\n\n{HELPLINE_NOTE}"
     
     # Clean up old sessions periodically
     cleanup_old_sessions()
@@ -380,13 +381,13 @@ Keep it warm, professional, and inviting. 3-4 sentences that establish trust and
                 print(f"Falling back to smart response for emotion: {emotion_context}")
                 # Use sentiment-appropriate response as fallback
                 emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-                return get_smart_fallback_response(user_input, emotion_context, session_id)
+                return _fallback_reply(user_input, emotion_context, session_id)
         else:
             print("No candidates in response")
             print(f"Falling back to smart response for emotion: {emotion_context}")
             # Use sentiment-appropriate response as fallback
             emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-            return get_smart_fallback_response(user_input, emotion_context, session_id)
+            return _fallback_reply(user_input, emotion_context, session_id)
     except Exception as e:
         print(f"Error with Gemini API: {e}")
         # Check if it's a quota error
@@ -436,12 +437,12 @@ Respond naturally and authentically. Don't use templates or rigid structures. Ju
                         print(f"No content in simplified response. Finish reason: {candidate.finish_reason}")
                         # Use sentiment-appropriate response as fallback
                         emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-                        return get_smart_fallback_response(user_input, emotion_context, session_id)
+                        return _fallback_reply(user_input, emotion_context, session_id)
                 else:
                     print("No candidates in simplified response")
                     # Use sentiment-appropriate response as fallback
                     emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-                    return get_smart_fallback_response(user_input, emotion_context, session_id)
+                    return _fallback_reply(user_input, emotion_context, session_id)
             except Exception as simple_e:
                 print(f"Error with simplified approach: {simple_e}")
         
@@ -467,7 +468,12 @@ Respond naturally and authentically. Don't use templates or rigid structures. Ju
             
             # Use sentiment-appropriate response as last resort
             emotion_context = messages[-1].get('emotionalContext', 'Neutral')
-            return get_smart_fallback_response(user_input, emotion_context, session_id)
+            return _fallback_reply(user_input, emotion_context, session_id)
+
+def _fallback_reply(user_input, emotion, session_id):
+    """Canned reply used when the AI call fails, so it carries the helpline numbers."""
+    reply = get_smart_fallback_response(user_input, emotion, session_id)
+    return f"{reply}\n\n{HELPLINE_NOTE}"
 
 def analyze_mood(text):
     """Analyze the mood/sentiment from text with retry mechanism"""
