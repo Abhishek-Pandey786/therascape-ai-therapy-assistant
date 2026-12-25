@@ -284,7 +284,8 @@ def test_every_request_starts_with_the_safety_rules(client, monkeypatch):
 
     system = requests_sent[0][0]
     assert system["role"] == "system"
-    for text in ("Safety rules", "14416", "112", "method of self-harm"):
+    for text in ("Safety rules", "14416", "112", "method of self-harm",
+                 "plain text", "No Markdown", "Keep replies short"):
         assert text in system["content"]
 
 
