@@ -464,7 +464,6 @@ function initializeChat() {
             if (data.success && data.crisis) {
                 addCrisisNotice(data.response);
                 resetMoodDisplay();
-                updateRobotStatus("Ready to help you feel better");
             } else if (data.success) {
                 // Check if video recommendations are included
                 const videos = data.videos || [];
@@ -489,7 +488,6 @@ function initializeChat() {
             console.error('Error sending message:', error);
             hideTypingIndicator();
             addMessageToChat('bot', 'I apologize, but I\'m experiencing technical difficulties. Please try again later.' + ' ' + HELPLINE_NOTE);
-            updateRobotStatus("Ready to help you feel better");
         }
     });
     if (userMessageInput.tagName === 'TEXTAREA') {
@@ -711,6 +709,8 @@ function hideTypingIndicator() {
     if (typingIndicator) {
         typingIndicator.classList.remove('show');
     }
+    // Every reply and every error passes through here
+    updateRobotStatus(READY_STATUS);
 }
 
 function initializeMoodChart() {
@@ -1076,36 +1076,26 @@ function triggerRobotHeaderAnimation() {
         robotStatus.style.color = '#FFE066';
         
         setTimeout(() => {
-            robotStatus.textContent = originalText;
+            // A reply may have changed the status in the meantime
+            if (robotStatus.textContent === randomEncouragement) {
+                robotStatus.textContent = originalText;
+            }
             robotStatus.style.color = '';
         }, 3000);
     }
 }
 
+const READY_STATUS = "Ready to help you feel better";
+
+// Shows a status until the next call; hideTypingIndicator resets it
 function updateRobotStatus(message) {
     const robotStatus = document.getElementById('robotStatus');
     if (!robotStatus) return;
     
-    const statusMessages = [
-        "Processing your message...",
-        "Thinking about the best response...",
-        "Understanding your feelings...",
-        "Preparing a thoughtful reply..."
-    ];
-    
-    const originalStatus = robotStatus.textContent;
-    const randomStatus = statusMessages[Math.floor(Math.random() * statusMessages.length)];
-    
-    robotStatus.textContent = randomStatus;
-    robotStatus.style.fontStyle = 'italic';
-    robotStatus.style.opacity = '0.8';
-    
-    // Reset after response
-    setTimeout(() => {
-        robotStatus.textContent = originalStatus;
-        robotStatus.style.fontStyle = '';
-        robotStatus.style.opacity = '';
-    }, 2000);
+    const busy = message !== READY_STATUS;
+    robotStatus.textContent = message;
+    robotStatus.style.fontStyle = busy ? 'italic' : '';
+    robotStatus.style.opacity = busy ? '0.8' : '';
 }
 
 function triggerRobotHeaderTalking(duration = 3000) {
@@ -1422,7 +1412,6 @@ async function getBotResponseWithVoice(userMessage) {
         if (data.success && data.crisis) {
             addCrisisNotice(data.response);
             resetMoodDisplay();
-            updateRobotStatus("Ready to help you feel better");
         } else if (data.success) {
             // Add bot message to chat
             addMessageToChat('bot', data.response, data.emotion);
@@ -1447,7 +1436,6 @@ async function getBotResponseWithVoice(userMessage) {
         console.error('Error getting bot response:', error);
         hideTypingIndicator();
         addMessageToChat('bot', 'I apologize, but I\'m experiencing technical difficulties. Please try again later.' + ' ' + HELPLINE_NOTE);
-        updateRobotStatus("Ready to help you feel better");
     }
 }
 
