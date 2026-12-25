@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import httpx2
 import pytest
 
 from app import routes
@@ -270,3 +271,36 @@ def test_blocked_reply_falls_back_with_helplines(client, monkeypatch):
     fake_client(monkeypatch, lambda **kwargs: SimpleNamespace(text=None))
 
     assert HELPLINE_NOTE in reply_to(client, "I had a long day")
+
+
+def test_timeout_gives_the_fallback_reply_without_trying_again(monkeypatch):
+    calls = []
+
+    def time_out(**kwargs):
+        calls.append(1)
+        raise httpx2.ReadTimeout("timed out")
+
+    class UnusedModel:
+        def __getattr__(self, name):
+            raise AssertionError("the LangChain route ran after a timeout")
+
+    monkeypatch.setattr(therapy_bot, "GOOGLE_API_KEY", "test-key")
+    monkeypatch.setattr(therapy_bot, "api_configured", True)
+    monkeypatch.setattr(therapy_bot, "model", UnusedModel())
+    fake_client(monkeypatch, time_out)
+
+    reply = therapy_bot.get_chat_response(
+        [{"role": "user", "content": "I had a long day"}], session_id="t_1_9999999999")
+
+    assert HELPLINE_NOTE in reply
+    assert len(calls) == 1
+
+
+def test_clients_have_a_timeout_and_no_retries():
+    options = therapy_bot._create_client("test-key")._api_client._http_options
+    langchain_model = therapy_bot._langchain_model("test-key")
+
+    assert options.timeout == therapy_bot.REQUEST_TIMEOUT_SECONDS * 1000
+    assert options.retry_options.attempts == 1
+    assert langchain_model.timeout == therapy_bot.REQUEST_TIMEOUT_SECONDS
+    assert langchain_model.max_retries == 1

@@ -18,16 +18,19 @@ GOOGLE_API_KEY = os.getenv('GOOGLE_API_KEY')
 # The only place the model is chosen; override with GEMINI_MODEL
 MODEL_NAME = os.getenv('GEMINI_MODEL') or 'gemini-3.8-flash'
 
-# Creating the client makes no API call; a bad key shows up as a failed request
-client = None
-if GOOGLE_API_KEY:
-    try:
-        client = genai.Client(api_key=GOOGLE_API_KEY)
-    except Exception as e:
-        print(f"Error configuring Gemini API: {e}")
-else:
-    print("Warning: GOOGLE_API_KEY not found in environment variables")
-api_configured = client is not None
+# Per request, with no automatic retries so this is the real limit
+REQUEST_TIMEOUT_SECONDS = 15
+
+def _create_client(api_key, **options):
+    return genai.Client(api_key=api_key, http_options=types.HttpOptions(
+        timeout=REQUEST_TIMEOUT_SECONDS * 1000,
+        retry_options=types.HttpRetryOptions(attempts=1),
+        **options,
+    ))
+
+def _is_timeout(error):
+    # 504 is the server giving up on the deadline we sent
+    return 'timeout' in type(error).__name__.lower() or getattr(error, 'code', None) == 504
 
 def _safety(other_threshold='BLOCK_ONLY_HIGH'):
     """Dangerous content is always blocked at medium and above.
@@ -43,6 +46,17 @@ def _safety(other_threshold='BLOCK_ONLY_HIGH'):
     }
     return [types.SafetySetting(category=category, threshold=threshold)
             for category, threshold in settings.items()]
+
+# Creating the client makes no API call; a bad key shows up as a failed request
+client = None
+if GOOGLE_API_KEY:
+    try:
+        client = _create_client(GOOGLE_API_KEY)
+    except Exception as e:
+        print(f"Error configuring Gemini API: {e}")
+else:
+    print("Warning: GOOGLE_API_KEY not found in environment variables")
+api_configured = client is not None
 
 def generate_text(prompt, temperature, safety_settings):
     """Return the model's reply, or an empty string if it was blocked or empty."""
@@ -104,6 +118,8 @@ def _langchain_model(api_key):
         max_output_tokens=2048,
         thinking_level='low',
         google_api_key=api_key,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+        max_retries=1,  # total attempts
         safety_settings={s.category: s.threshold for s in _safety()},
     )
 
@@ -374,6 +390,9 @@ Keep it warm, professional, and inviting. 3-4 sentences that establish trust and
         return _fallback_reply(user_input, emotion_context, session_id)
     except Exception as e:
         print(f"Error with Gemini API: {e}")
+        # After a timeout, reply now rather than making the user wait again
+        if _is_timeout(e):
+            return _fallback_reply(user_input, emotion_context, session_id)
         # Check if it's a quota error
         if "quota" in str(e).lower() or "429" in str(e):
             print("Quota exceeded, using simplified approach")
