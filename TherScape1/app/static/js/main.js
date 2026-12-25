@@ -473,7 +473,7 @@ function initializeChat() {
                     updateMoodChart(data.emotion);
                     updateRobotMood(data.emotion);
                     // Update mood detection display
-                    updateMoodDisplay(data.emotion, Math.floor(80 + Math.random() * 20));
+                    updateMoodDisplay(data.emotion);
                 }
                 
                 // Analyze mood with Java backend
@@ -1420,7 +1420,7 @@ async function getBotResponseWithVoice(userMessage) {
                 updateMoodChart(data.emotion);
                 updateRobotMood(data.emotion);
                 // Update mood detection display
-                updateMoodDisplay(data.emotion, Math.floor(80 + Math.random() * 20));
+                updateMoodDisplay(data.emotion);
             }
             
             // Speech is now handled automatically in addMessageToChat for all bot responses
@@ -1675,13 +1675,12 @@ const moodColors = {
     'Calm': '#00BCD4'
 };
 
-function updateMoodDisplay(emotion, confidence = 85) {
+function updateMoodDisplay(emotion) {
     if (!emotion) return;
     
     // Update current mood display
     const moodIcon = document.getElementById('currentMoodIcon');
     const moodName = document.getElementById('currentMoodName');
-    const moodConfidenceElement = document.getElementById('moodConfidence');
     
     if (moodIcon) {
         moodIcon.textContent = moodEmojis[emotion] || '🤔';
@@ -1697,10 +1696,6 @@ function updateMoodDisplay(emotion, confidence = 85) {
     if (moodName) {
         moodName.textContent = emotion;
         moodName.style.color = moodColors[emotion] || '#fff';
-    }
-    
-    if (moodConfidenceElement) {
-        moodConfidenceElement.textContent = `Confidence: ${confidence}%`;
     }
     
     // Add to mood history
@@ -1771,7 +1766,6 @@ function updateMoodTimeline() {
 function showMoodAnalyzing() {
     const moodIcon = document.getElementById('currentMoodIcon');
     const moodName = document.getElementById('currentMoodName');
-    const moodConfidenceElement = document.getElementById('moodConfidence');
     
     if (moodIcon) {
         moodIcon.textContent = '🤔';
@@ -1781,10 +1775,6 @@ function showMoodAnalyzing() {
     if (moodName) {
         moodName.textContent = 'Analyzing...';
         moodName.style.color = '#fff';
-    }
-    
-    if (moodConfidenceElement) {
-        moodConfidenceElement.textContent = 'Confidence: --';
     }
 }
 
@@ -1797,7 +1787,7 @@ function initializeMoodDisplay() {
     if (moodHistory.length === 0) {
         // Add a neutral starting mood
         setTimeout(() => {
-            updateMoodDisplay('Neutral', 75);
+            updateMoodDisplay('Neutral');
         }, 1000);
     }
 }
@@ -1835,7 +1825,7 @@ async function analyzeMoodWithJavaBackend(messageText) {
             
             // Update mood display with Java backend results
             if (moodData.primaryMood) {
-                updateMoodDisplay(moodData.primaryMood, Math.round(moodData.confidenceScore * 100));
+                updateMoodDisplay(moodData.primaryMood);
             }
             
             // Show therapeutic recommendations if available
