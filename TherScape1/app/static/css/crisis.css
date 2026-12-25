@@ -6,7 +6,7 @@
 }
 
 .emergency-alert {
-    background: linear-gradient(135deg, #f44336 0%, #d32f2f 100%);
+    background: linear-gradient(135deg, #c62828 0%, #b71c1c 100%);
     color: white;
     border-radius: var(--border-radius-large);
     padding: 24px;
@@ -49,6 +49,12 @@
     line-height: 1.6;
     color: var(--on-surface);
     opacity: 0.8;
+}
+
+/* Must outrank .crisis-intro p, which would repaint the banner text dark */
+.crisis-intro .emergency-alert p {
+    color: #fff;
+    opacity: 1;
 }
 
 /* Helplines Section Styles */

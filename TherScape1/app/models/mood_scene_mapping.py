@@ -2,6 +2,7 @@
 Mood-to-Scene Mapping System for Java Backend Integration
 Standardized mood categories and therapeutic scene recommendations
 """
+from app.models.crisis import is_crisis
 from enum import Enum
 from typing import Dict, List, Optional
 from dataclasses import dataclass
@@ -420,13 +421,7 @@ class MoodSceneMapper:
     
     def _assess_crisis_risk(self, text: str, mood: MoodCategory, intensity: int) -> bool:
         """Assess if there's a crisis risk requiring immediate intervention"""
-        crisis_keywords = [
-            "suicide", "kill myself", "end it all", "no point", "hurt myself",
-            "self harm", "self-harm", "cutting", "overdose", "can't go on"
-        ]
-        
-        text_lower = text.lower()
-        has_crisis_keywords = any(keyword in text_lower for keyword in crisis_keywords)
+        has_crisis_keywords = is_crisis(text)
         
         # High intensity negative moods with crisis keywords
         high_risk_moods = [MoodCategory.DEPRESSED, MoodCategory.ANGRY]
