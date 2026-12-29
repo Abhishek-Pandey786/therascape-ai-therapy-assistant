@@ -12,8 +12,8 @@ class Config:
     JAVA_BACKEND_URL = os.environ.get('JAVA_BACKEND_URL', 'http://localhost:8080')
     JAVA_BACKEND_TIMEOUT = int(os.environ.get('JAVA_BACKEND_TIMEOUT', '10'))
     
-    # Google Gemini API
-    GOOGLE_API_KEY = os.environ.get('GOOGLE_API_KEY')
+    # Groq API
+    GROQ_API_KEY = os.environ.get('GROQ_API_KEY')
     
     # Session configuration
     SESSION_TYPE = 'filesystem'

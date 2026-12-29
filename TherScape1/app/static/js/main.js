@@ -464,7 +464,6 @@ function initializeChat() {
             if (data.success && data.crisis) {
                 addCrisisNotice(data.response);
                 resetMoodDisplay();
-                updateRobotStatus("Ready to help you feel better");
             } else if (data.success) {
                 // Check if video recommendations are included
                 const videos = data.videos || [];
@@ -474,7 +473,7 @@ function initializeChat() {
                     updateMoodChart(data.emotion);
                     updateRobotMood(data.emotion);
                     // Update mood detection display
-                    updateMoodDisplay(data.emotion, Math.floor(80 + Math.random() * 20));
+                    updateMoodDisplay(data.emotion);
                 }
                 
                 // Analyze mood with Java backend
@@ -489,7 +488,6 @@ function initializeChat() {
             console.error('Error sending message:', error);
             hideTypingIndicator();
             addMessageToChat('bot', 'I apologize, but I\'m experiencing technical difficulties. Please try again later.' + ' ' + HELPLINE_NOTE);
-            updateRobotStatus("Ready to help you feel better");
         }
     });
     if (userMessageInput.tagName === 'TEXTAREA') {
@@ -520,23 +518,29 @@ function addCrisisNotice(text, speak = true) {
     body.appendChild(reply);
 
     const calls = document.createElement('p');
+    calls.className = 'crisis-calls';
     [['14416', 'Call Tele-MANAS 14416'], ['18008914416', 'Call 1-800-891-4416'], ['112', 'Call 112']]
         .forEach(([number, label]) => {
             const link = document.createElement('a');
             link.href = `tel:${number}`;
             link.textContent = label;
-            link.style.marginRight = '16px';
             calls.appendChild(link);
         });
     body.appendChild(calls);
 
     notice.appendChild(body);
     chatMessages.appendChild(notice);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+    scrollToCrisisNotice(notice);
 
     if (speak) {
         speakResponse(text);
     }
+}
+
+// Bring the block's top into view; if it is last and fits, all of it shows
+function scrollToCrisisNotice(notice) {
+    const chatMessages = document.getElementById('chatMessages');
+    chatMessages.scrollTop += notice.getBoundingClientRect().top - chatMessages.getBoundingClientRect().top;
 }
 
 // Clear the "Analyzing..." state when a message gets no mood result
@@ -705,6 +709,8 @@ function hideTypingIndicator() {
     if (typingIndicator) {
         typingIndicator.classList.remove('show');
     }
+    // Every reply and every error passes through here
+    updateRobotStatus(READY_STATUS);
 }
 
 function initializeMoodChart() {
@@ -1070,36 +1076,26 @@ function triggerRobotHeaderAnimation() {
         robotStatus.style.color = '#FFE066';
         
         setTimeout(() => {
-            robotStatus.textContent = originalText;
+            // A reply may have changed the status in the meantime
+            if (robotStatus.textContent === randomEncouragement) {
+                robotStatus.textContent = originalText;
+            }
             robotStatus.style.color = '';
         }, 3000);
     }
 }
 
+const READY_STATUS = "Ready to help you feel better";
+
+// Shows a status until the next call; hideTypingIndicator resets it
 function updateRobotStatus(message) {
     const robotStatus = document.getElementById('robotStatus');
     if (!robotStatus) return;
     
-    const statusMessages = [
-        "Processing your message...",
-        "Thinking about the best response...",
-        "Understanding your feelings...",
-        "Preparing a thoughtful reply..."
-    ];
-    
-    const originalStatus = robotStatus.textContent;
-    const randomStatus = statusMessages[Math.floor(Math.random() * statusMessages.length)];
-    
-    robotStatus.textContent = randomStatus;
-    robotStatus.style.fontStyle = 'italic';
-    robotStatus.style.opacity = '0.8';
-    
-    // Reset after response
-    setTimeout(() => {
-        robotStatus.textContent = originalStatus;
-        robotStatus.style.fontStyle = '';
-        robotStatus.style.opacity = '';
-    }, 2000);
+    const busy = message !== READY_STATUS;
+    robotStatus.textContent = message;
+    robotStatus.style.fontStyle = busy ? 'italic' : '';
+    robotStatus.style.opacity = busy ? '0.8' : '';
 }
 
 function triggerRobotHeaderTalking(duration = 3000) {
@@ -1168,7 +1164,12 @@ window.addEventListener('resize', function() {
     // Recalculate any layout-dependent elements
     const chatMessages = document.getElementById('chatMessages');
     if (chatMessages) {
-        chatMessages.scrollTop = chatMessages.scrollHeight;
+        const last = chatMessages.lastElementChild;
+        if (last && last.classList.contains('crisis-support-notice')) {
+            scrollToCrisisNotice(last);
+        } else {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
     }
 });
 
@@ -1411,7 +1412,6 @@ async function getBotResponseWithVoice(userMessage) {
         if (data.success && data.crisis) {
             addCrisisNotice(data.response);
             resetMoodDisplay();
-            updateRobotStatus("Ready to help you feel better");
         } else if (data.success) {
             // Add bot message to chat
             addMessageToChat('bot', data.response, data.emotion);
@@ -1420,7 +1420,7 @@ async function getBotResponseWithVoice(userMessage) {
                 updateMoodChart(data.emotion);
                 updateRobotMood(data.emotion);
                 // Update mood detection display
-                updateMoodDisplay(data.emotion, Math.floor(80 + Math.random() * 20));
+                updateMoodDisplay(data.emotion);
             }
             
             // Speech is now handled automatically in addMessageToChat for all bot responses
@@ -1436,7 +1436,6 @@ async function getBotResponseWithVoice(userMessage) {
         console.error('Error getting bot response:', error);
         hideTypingIndicator();
         addMessageToChat('bot', 'I apologize, but I\'m experiencing technical difficulties. Please try again later.' + ' ' + HELPLINE_NOTE);
-        updateRobotStatus("Ready to help you feel better");
     }
 }
 
@@ -1676,13 +1675,12 @@ const moodColors = {
     'Calm': '#00BCD4'
 };
 
-function updateMoodDisplay(emotion, confidence = 85) {
+function updateMoodDisplay(emotion) {
     if (!emotion) return;
     
     // Update current mood display
     const moodIcon = document.getElementById('currentMoodIcon');
     const moodName = document.getElementById('currentMoodName');
-    const moodConfidenceElement = document.getElementById('moodConfidence');
     
     if (moodIcon) {
         moodIcon.textContent = moodEmojis[emotion] || '🤔';
@@ -1698,10 +1696,6 @@ function updateMoodDisplay(emotion, confidence = 85) {
     if (moodName) {
         moodName.textContent = emotion;
         moodName.style.color = moodColors[emotion] || '#fff';
-    }
-    
-    if (moodConfidenceElement) {
-        moodConfidenceElement.textContent = `Confidence: ${confidence}%`;
     }
     
     // Add to mood history
@@ -1772,7 +1766,6 @@ function updateMoodTimeline() {
 function showMoodAnalyzing() {
     const moodIcon = document.getElementById('currentMoodIcon');
     const moodName = document.getElementById('currentMoodName');
-    const moodConfidenceElement = document.getElementById('moodConfidence');
     
     if (moodIcon) {
         moodIcon.textContent = '🤔';
@@ -1782,10 +1775,6 @@ function showMoodAnalyzing() {
     if (moodName) {
         moodName.textContent = 'Analyzing...';
         moodName.style.color = '#fff';
-    }
-    
-    if (moodConfidenceElement) {
-        moodConfidenceElement.textContent = 'Confidence: --';
     }
 }
 
@@ -1798,7 +1787,7 @@ function initializeMoodDisplay() {
     if (moodHistory.length === 0) {
         // Add a neutral starting mood
         setTimeout(() => {
-            updateMoodDisplay('Neutral', 75);
+            updateMoodDisplay('Neutral');
         }, 1000);
     }
 }
@@ -1836,7 +1825,7 @@ async function analyzeMoodWithJavaBackend(messageText) {
             
             // Update mood display with Java backend results
             if (moodData.primaryMood) {
-                updateMoodDisplay(moodData.primaryMood, Math.round(moodData.confidenceScore * 100));
+                updateMoodDisplay(moodData.primaryMood);
             }
             
             // Show therapeutic recommendations if available
@@ -1923,7 +1912,7 @@ function showCrisisSupport() {
             </div>
         `;
         chatMessages.appendChild(crisisDiv);
-        chatMessages.scrollTop = chatMessages.scrollHeight;
+        scrollToCrisisNotice(crisisDiv);
     }
 }
 

@@ -5,6 +5,9 @@ from flask import session
 from typing import Dict, List, Optional
 from datetime import datetime, timedelta
 
+# Short, so a slow backend cannot hold up a chat reply
+CHAT_BACKEND_TIMEOUT = 2
+
 class MoodTrackingService:
     def __init__(self):
         self.java_backend_url = os.getenv('JAVA_BACKEND_URL', 'http://localhost:8080')
@@ -30,7 +33,7 @@ class MoodTrackingService:
                 f"{self.api_base}/mood/analyze",
                 json=request_data,
                 headers=headers,
-                timeout=10
+                timeout=CHAT_BACKEND_TIMEOUT
             )
             
             if response.status_code == 200:

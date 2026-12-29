@@ -1,9 +1,9 @@
-"""Keep the tests offline: no real API key, no Gemini calls, no network."""
+"""Keep the tests offline: no real API key, no Groq calls, no network."""
 import os
 import socket
 
 # Set before the app is imported; load_dotenv() does not override existing values
-os.environ["GOOGLE_API_KEY"] = ""
+os.environ["GROQ_API_KEY"] = ""
 os.environ["JAVA_BACKEND_URL"] = "http://127.0.0.1:9"
 
 import pytest

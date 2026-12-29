@@ -5,6 +5,9 @@ from flask import session
 from typing import List, Dict, Optional
 from app.models.mood_scene_mapping import MoodAnalysisResult
 
+# Short, so a slow backend cannot hold up a chat reply
+CHAT_BACKEND_TIMEOUT = 2
+
 class EnhancedVideoService:
     def __init__(self):
         self.java_backend_url = os.getenv('JAVA_BACKEND_URL', 'http://localhost:8080')
@@ -32,7 +35,7 @@ class EnhancedVideoService:
                 f"{self.api_base}/enhanced-videos/personalized/{username}",
                 headers=headers,
                 params=params,
-                timeout=10
+                timeout=CHAT_BACKEND_TIMEOUT
             )
             
             if response.status_code == 200:
@@ -55,7 +58,7 @@ class EnhancedVideoService:
             response = requests.get(
                 f"{self.api_base}/enhanced-videos/quick-help/{mood_category.lower()}",
                 headers=headers,
-                timeout=10
+                timeout=CHAT_BACKEND_TIMEOUT
             )
             
             if response.status_code == 200:
