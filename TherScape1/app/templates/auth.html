@@ -272,7 +272,8 @@
             document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
             document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
             
-            event.target.classList.add('active');
+            // Chosen by name: this also runs on page load, when there is no clicked tab
+            document.querySelectorAll('.auth-tab')[tab === 'login' ? 0 : 1].classList.add('active');
             document.getElementById(tab + 'Form').classList.add('active');
             
             // Clear messages
