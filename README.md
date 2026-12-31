@@ -94,6 +94,8 @@ npm test
 
 For live reloading run `npm run dev` with Flask running, and open the address it prints.
 
+Voice chat (hold to record, replies read aloud) uses the browser's own speech features. It was checked in Microsoft Edge with stand-ins for the microphone and speech, and needs a browser with speech recognition, such as Chrome or Edge.
+
 ## Tests
 
 ```powershell
@@ -148,6 +150,7 @@ TherScape1/
 
 ## Known limitations
 
+- Voice chat does not work in Brave: it offers the speech recognition feature, but every attempt ends in a network error. The new front end therefore stays in text mode there and says why, so replies are not read aloud either.
 - Mood labels are rough. They come from a short list of words and phrases with only simple negation, so many messages are labelled wrongly or neutral.
 - Crisis detection is basic keyword matching in English and is not a reliable safety system. It will miss things and can raise false alarms. Do not rely on it to keep anyone safe.
 - Recent chat messages are kept in the browser's session cookie, which is signed but not encrypted, and has a size limit.

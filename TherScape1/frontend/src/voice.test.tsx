@@ -283,6 +283,19 @@ describe('reading aloud', () => {
     expect(said()).toEqual(Array(6).fill('That sounds hard.'))
   })
 
+  it('can be stopped while an ordinary reply is read', async () => {
+    await open()
+    await click('Voice')
+    expect(screen.queryByRole('button', { name: 'Stop reading' })).toBeNull()
+    await speak('hi')
+    expect(mic()).not.toBeNull()
+
+    await click('Stop reading')
+
+    expect(synth.speaking).toBe(false)
+    expect(screen.getByLabelText('Reading voice')).toBeDefined()
+  })
+
   it('stops an ordinary reply to record, or on switching to text', async () => {
     await open()
     await click('Voice')
@@ -334,20 +347,44 @@ describe('a crisis reply', () => {
     await crisis()
 
     expect(said()).toEqual(CRISIS_READ)
-    expect(mic().textContent).toBe('Reading the reply aloud…')
+    expect(mic()).toBeNull() // recording waits; Stop reading is in its place
+    expect(button('Stop reading')).toBeDefined()
+  })
+
+  const calls = () => [...document.querySelectorAll('.crisis__calls a')].map((a) => a.getAttribute('href'))
+
+  it('is stopped by the Stop reading button, leaving the text and call buttons', async () => {
+    await crisis()
+    await click('Stop reading')
+
+    expect(synth.speaking).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Stop reading' })).toBeNull()
+    expect(mic().textContent).toBe('Hold to record')
+    expect(document.querySelector('.crisis__text')!.textContent).toContain('Emergency: 112')
+    expect(calls()).toEqual(['tel:14416', 'tel:18008914416', 'tel:112'])
+  })
+
+  it('can be stopped from the message box and from other screens', async () => {
+    await crisis()
+    await click('Text')
+    expect(button('Stop reading').closest('.composer')).not.toBeNull()
+
+    act(() => { fireEvent.click(screen.getByRole('link', { name: 'Help' })) })
+    expect(synth.speaking).toBe(true)
+    await click('Stop reading')
+
+    expect(synth.speaking).toBe(false)
   })
 
   it('is not cut off by the record button, the mode switch or another screen', async () => {
     await crisis()
 
-    fireEvent.pointerDown(mic())
-    fireEvent.keyDown(mic(), { key: ' ' })
     await click('Text')
     await click('Voice')
     await click('Text')
     act(() => { fireEvent.click(screen.getByRole('link', { name: 'Help' })) })
 
-    expect(FakeRecognition.started).toBe(1)
+    expect(synth.speaking).toBe(true)
     expect(synth.cancelled).toBe(0)
   })
 

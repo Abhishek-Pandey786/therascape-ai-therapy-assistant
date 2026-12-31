@@ -7,7 +7,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { SendIcon } from './icons'
 import { VideoCards, VideoPlayer, type Video } from './videos'
 import type { Voice } from './voice'
-import { ModeSwitch, VoicePanel } from './VoiceControls'
+import { ModeSwitch, StopReading, VoicePanel } from './VoiceControls'
 
 /** The treatment notice, short enough to stay on screen under the chat. */
 export const CHAT_DISCLAIMER =
@@ -208,6 +208,7 @@ export function ChatScreen({ chat, voice }: { chat: Chat; voice: Voice }) {
         <form className="composer" onSubmit={send}>
           <input aria-label="Your message" placeholder="Type your message here..." autoComplete="off"
             enterKeyHint="send" value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <StopReading voice={voice} />
           {/* Not taking focus keeps a phone keyboard open after sending */}
           <button type="submit" aria-label="Send" onMouseDown={(event) => event.preventDefault()}>
             <SendIcon />

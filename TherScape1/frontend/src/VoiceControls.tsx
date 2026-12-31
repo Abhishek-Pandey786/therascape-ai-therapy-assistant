@@ -1,5 +1,5 @@
 // The Text/Voice switch, and what takes the message box's place in voice mode.
-import type { KeyboardEvent } from 'react'
+import { useSyncExternalStore, type KeyboardEvent } from 'react'
 import { MicIcon } from './icons'
 import type { Voice, VoiceState } from './voice'
 
@@ -17,21 +17,42 @@ export function ModeSwitch({ voice, mode }: { voice: Voice; mode: VoiceState['mo
   )
 }
 
+/** There while a reply is being read. */
+export function StopReading({ voice }: { voice: Voice }) {
+  const { reading } = useSyncExternalStore(voice.subscribe, voice.get)
+  if (!reading) return null
+  return (
+    <button type="button" className="stop-reading"
+      // Leaves a phone keyboard as it is
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={(event) => {
+        // The button is about to go: keyboard users stay in the same area
+        if (event.detail === 0) {
+          const button = event.currentTarget
+          ;(button.closest('.chat')?.querySelector<HTMLElement>('.chat__log') ?? document.querySelector('main'))?.focus()
+        }
+        voice.stop()
+      }}>
+      <span aria-hidden="true">■</span> Stop reading
+    </button>
+  )
+}
+
 const isHoldKey = (event: KeyboardEvent) => event.key === ' ' || event.key === 'Enter'
 
 export function VoicePanel({ voice, state, waiting }: { voice: Voice; state: VoiceState; waiting: number }) {
-  const { mic, readingCrisis, voices, chosen } = state
+  const { mic, reading, readingCrisis, voices, chosen } = state
   const processing = mic === 'processing' || (mic === 'idle' && waiting > 0)
   const label = mic === 'listening' ? 'Listening… release to send'
     : processing ? 'Processing voice…'
-    : readingCrisis ? 'Reading the reply aloud…'
     : 'Hold to record'
   return (
     <div className="voice">
       <div className="voice__row">
-        {/* Not `disabled`, which would throw keyboard focus off the button */}
-        <button type="button" className={`voice__mic voice__mic--${mic}`}
-          aria-disabled={processing || readingCrisis}
+        {/* Recording waits for a crisis reading, so Stop reading takes the button's place.
+            Not `disabled`, which would throw keyboard focus off the button */}
+        {!readingCrisis && <button type="button" className={`voice__mic voice__mic--${mic}`}
+          aria-disabled={processing}
           onPointerDown={(event) => {
             if (event.button > 0) return
             voice.press()
@@ -59,10 +80,11 @@ export function VoicePanel({ voice, state, waiting }: { voice: Voice; state: Voi
           onContextMenu={(event) => event.preventDefault()}>
           <MicIcon />
           <span aria-live="polite">{label}</span>
-        </button>
+        </button>}
+        <StopReading voice={voice} />
         {/* Shown when a crisis reply has pushed the header, and its switch, off a small screen */}
         <button type="button" className="voice__type" onClick={() => voice.setMode('text')}>Type instead</button>
-        {voices.length > 0 && (
+        {voices.length > 0 && (!reading || readingCrisis) && (
           <select className="voice__voices" aria-label="Reading voice"
             value={voices.includes(chosen) ? chosen : voices[0]}
             onChange={(event) => voice.choose(event.target.value)}>

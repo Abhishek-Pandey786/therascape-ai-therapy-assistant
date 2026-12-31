@@ -1,8 +1,8 @@
 // Voice mode: hold to record, and replies read aloud. Kept beside the chat store,
 // so a reply is still read if another screen is open when it arrives.
 //
-// The rule that matters: once a crisis reply is being read, nothing here cancels
-// it. Only leaving the conversation (logging out or closing the page) does.
+// The rule that matters: once a crisis reply is being read, only the person stops
+// it: the Stop reading button, or leaving (logging out or closing the page).
 import type { Chat, Item } from './chatStore'
 import { rankVoices, sentences, speakable } from './speech'
 
@@ -64,6 +64,7 @@ function unsupported() {
 export type VoiceState = {
   mode: 'text' | 'voice'
   mic: 'idle' | 'listening' | 'processing'
+  reading: boolean // any reply
   readingCrisis: boolean
   error: string
   voices: string[] // most natural first
@@ -80,7 +81,7 @@ export function createVoice(chat: Chat) {
       return ''
     }
   }
-  let state: VoiceState = { mode: 'text', mic: 'idle', readingCrisis: false, error: '', voices: [], chosen: remembered() }
+  let state: VoiceState = { mode: 'text', mic: 'idle', reading: false, readingCrisis: false, error: '', voices: [], chosen: remembered() }
   const listeners = new Set<() => void>()
   function set(change: Partial<VoiceState>) {
     state = { ...state, ...change }
@@ -93,7 +94,7 @@ export function createVoice(chat: Chat) {
   let watch: ReturnType<typeof setInterval> | undefined
 
   function settle() {
-    set({ readingCrisis: [...queue.values()].includes(true) })
+    set({ reading: queue.size > 0, readingCrisis: [...queue.values()].includes(true) })
     if (queue.size === 0) {
       clearInterval(watch)
       watch = undefined
@@ -132,6 +133,13 @@ export function createVoice(chat: Chat) {
     if (queue.size === 0 || [...queue.values()].includes(true)) return
     queue.clear()
     window.speechSynthesis.cancel()
+    settle()
+  }
+
+  /** The person asked for quiet: this stops a crisis reading too. */
+  function stop() {
+    queue.clear()
+    window.speechSynthesis?.cancel()
     settle()
   }
 
@@ -221,9 +229,7 @@ export function createVoice(chat: Chat) {
       // Speech would otherwise carry on after the page is left or reloaded
       const leave = () => {
         drop()
-        queue.clear()
-        synth?.cancel()
-        settle()
+        stop()
       }
       window.addEventListener('pagehide', leave)
       return () => {
@@ -256,5 +262,6 @@ export function createVoice(chat: Chat) {
 
     press,
     release,
+    stop,
   }
 }

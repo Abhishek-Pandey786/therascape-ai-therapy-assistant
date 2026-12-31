@@ -12,6 +12,7 @@ import { CalmPage, ChatSignedOut, HelpPage, MoodPage } from './pages'
 import { useSession, type Session } from './session'
 import { useVisibleHeight } from './useVisibleHeight'
 import { createVoice } from './voice'
+import { StopReading } from './VoiceControls'
 
 export const DEMO_NOTICE = 'Demo only. Use made-up messages, not personal information.'
 
@@ -137,6 +138,8 @@ export function App() {
             </div>
           </div>
         </main>
+        {/* A reply still being read can be stopped from any screen; the chat has its own button */}
+        {voice && pathname !== '/chat' && <div className="stop-bar"><StopReading voice={voice} /></div>}
         {signedIn && <Dock />}
         {asking && (
           <ConfirmDialog title="Log out?" message={LOGOUT_MESSAGE} confirm="Log out"
