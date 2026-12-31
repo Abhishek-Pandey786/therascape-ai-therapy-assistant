@@ -85,6 +85,7 @@ To stop: press Ctrl+C in both terminals, then `docker compose down` (your data i
 
 ```powershell
 # Web app: offline, no Groq calls and no backend needed
+# The chat page tests use Microsoft Edge, or run: playwright install chromium
 cd TherScape1
 pip install -r requirements-dev.txt
 python -m pytest
