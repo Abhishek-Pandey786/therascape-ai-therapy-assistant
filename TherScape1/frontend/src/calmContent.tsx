@@ -169,12 +169,6 @@ export const MINDFULNESS = {
           <ol><li><strong>Choose a quiet path</strong> where you can walk slowly and safely.</li><li><strong>Stand still first</strong> and feel your feet on the ground.</li><li><strong>Take slow, deliberate steps</strong>, paying attention to the movement.</li><li><strong>Notice the sensations</strong> in your feet and legs as you walk.</li><li><strong>Observe your surroundings</strong> - sights, sounds, smells.</li><li><strong>When your mind wanders</strong>, gently return to the sensation of walking.</li></ol>
           <h4>Tip</h4>
           <p>Start with just 5-10 minutes of mindful walking and gradually increase the duration.</p>
-          <h3>Another way: walking back and forth</h3>
-          <p>This practice combines physical activity with mindfulness, helping you stay present while moving your body.</p>
-          <h3>How to Practice Mindful Walking</h3>
-          <ol><li><strong>Find a quiet place</strong> where you can walk back and forth for 10-15 steps, or choose a path through a garden or park.</li><li><strong>Stand at one end</strong>, with your feet firmly planted on the ground.</li><li><strong>Become aware of your body</strong>, feeling the weight of your body on the soles of your feet.</li><li><strong>Begin to walk slowly</strong>, being aware of the lifting, moving, and placing of each foot.</li><li><strong>Notice the sensations</strong> in your feet and legs—heaviness, lightness, pressure, tingling.</li><li><strong>When you reach the end of your path</strong>, pause, breathe, and turn around mindfully.</li><li><strong>Continue walking back and forth</strong>, maintaining awareness of your movements.</li><li><strong>If your mind wanders</strong>, gently bring your attention back to the sensations of walking.</li></ol>
-          <h4>Application</h4>
-          <p>You can practice mindful walking anywhere—in nature, in the city, or even walking from room to room in your home.</p>
         </>
       ),
     },
@@ -187,10 +181,6 @@ export const MINDFULNESS = {
           <ol><li><strong>Find a comfortable position</strong> and close your eyes.</li><li><strong>Start with yourself</strong>, silently repeating: "May I be happy, may I be healthy, may I be at peace."</li><li><strong>Think of a loved one</strong> and direct the same wishes toward them.</li><li><strong>Think of a neutral person</strong> (like a neighbor or colleague) and extend the same wishes.</li><li><strong>Think of someone difficult</strong> and try to extend the same compassion.</li><li><strong>Finally, extend to all beings</strong> everywhere.</li></ol>
           <h4>Tip</h4>
           <p>If you find it difficult to extend kindness to someone, start with yourself and gradually work outward.</p>
-          <h3>Another way to practice</h3>
-          <ol><li><strong>Begin by directing loving-kindness towards yourself</strong>. Repeat silently: <ul><li>"May I be happy. May I be well. May I be safe. May I be peaceful and at ease."</li></ul></li><li><strong>Next, bring to mind someone you care deeply about</strong> and direct the same phrases towards them: <ul><li>"May you be happy. May you be well. May you be safe. May you be peaceful and at ease."</li></ul></li><li><strong>Then, think of an acquaintance</strong> and repeat the same phrases.</li><li><strong>Next, think of someone with whom you have difficulty</strong> and direct the phrases towards them.</li><li><strong>Finally, direct loving-kindness towards all beings</strong>: <ul><li>"May all beings be happy. May all beings be well. May all beings be safe. May all beings be peaceful and at ease."</li></ul></li></ol>
-          <h4>Tip</h4>
-          <p>If you find it difficult to generate feelings of loving-kindness, try recalling a time when you felt loved or when you genuinely cared for someone else.</p>
         </>
       ),
     },

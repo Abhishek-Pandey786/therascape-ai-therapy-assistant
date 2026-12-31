@@ -38,6 +38,31 @@ function oldText(html: string) {
   return pieces
 }
 
+// Left on the old mindfulness page after its main content, and removed on request:
+// part of a second Loving-Kindness and a second Mindful Walking
+const REMOVED = [
+  'Begin by directing loving-kindness towards yourself. Repeat silently: "May I be happy. May I be well. May I be safe. May I be peaceful and at ease."',
+  '"May I be happy. May I be well. May I be safe. May I be peaceful and at ease."',
+  'Next, bring to mind someone you care deeply about and direct the same phrases towards them: "May you be happy. May you be well. May you be safe. May you be peaceful and at ease."',
+  '"May you be happy. May you be well. May you be safe. May you be peaceful and at ease."',
+  'Then, think of an acquaintance and repeat the same phrases.',
+  'Next, think of someone with whom you have difficulty and direct the phrases towards them.',
+  'Finally, direct loving-kindness towards all beings: "May all beings be happy. May all beings be well. May all beings be safe. May all beings be peaceful and at ease."',
+  '"May all beings be happy. May all beings be well. May all beings be safe. May all beings be peaceful and at ease."',
+  'If you find it difficult to generate feelings of loving-kindness, try recalling a time when you felt loved or when you genuinely cared for someone else.',
+  'This practice combines physical activity with mindfulness, helping you stay present while moving your body.',
+  'Find a quiet place where you can walk back and forth for 10-15 steps, or choose a path through a garden or park.',
+  'Stand at one end, with your feet firmly planted on the ground.',
+  'Become aware of your body, feeling the weight of your body on the soles of your feet.',
+  'Begin to walk slowly, being aware of the lifting, moving, and placing of each foot.',
+  'Notice the sensations in your feet and legs—heaviness, lightness, pressure, tingling.',
+  'When you reach the end of your path, pause, breathe, and turn around mindfully.',
+  'Continue walking back and forth, maintaining awareness of your movements.',
+  'If your mind wanders, gently bring your attention back to the sensations of walking.',
+  'Application',
+  'You can practice mindful walking anywhere—in nature, in the city, or even walking from room to room in your home.',
+]
+
 describe('the Calm Zone', () => {
   it('has a card for each set of tools, and keeps the dock on their pages', async () => {
     await open('/calm')
@@ -52,15 +77,15 @@ describe('the Calm Zone', () => {
   })
 
   it.each([
-    ['coping', coping],
-    ['breathing', breathing],
-    ['mindfulness', mindfulness],
-  ])('keeps every line of the old %s page', async (tool, html) => {
+    ['coping', coping, []],
+    ['breathing', breathing, []],
+    ['mindfulness', mindfulness, REMOVED],
+  ])('keeps every line of the old %s page, apart from what was removed', async (tool, html, removed) => {
     await open(`/calm/${tool}`)
     const shown = tidy(document.querySelector('.calm')!.textContent!)
     const lost = oldText(html).filter((piece) => !shown.includes(piece))
 
-    expect(lost).toEqual([])
+    expect(lost).toEqual(removed)
   })
 
   it('has all five breathing exercises, two of them guided', async () => {
