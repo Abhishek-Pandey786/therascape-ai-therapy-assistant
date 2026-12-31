@@ -294,6 +294,50 @@ legend { padding: 0; font-weight: 700; }
 .chart table { width: 100%; margin-top: 0.4rem; border-collapse: collapse; }
 .chart th, .chart td { padding: 0.2rem 0.4rem 0.2rem 0; border-bottom: 1px solid rgb(238 243 236 / 14%); text-align: left; }
 
+/* Calm Zone */
+.calm { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr); }
+.calm .card { margin: 0; overflow-wrap: anywhere; }
+.calm h2 { margin: 0 0 0.4rem; font-size: 1.2rem; line-height: 1.3; }
+.calm h3 { margin: 1rem 0 0.3rem; font-size: 1.02rem; }
+.calm h4, .calm h5 { margin: 0.8rem 0 0.2rem; color: var(--amber); font-size: 0.95rem; }
+.calm ol, .calm ul { margin: 0.3rem 0; padding-left: 1.3rem; }
+.calm li { margin: 0.2rem 0; }
+.calm__tool { display: block; color: var(--mist); font-weight: 400; text-decoration: none; }
+.calm__tool h2 { color: var(--mint); }
+.calm__tool h2::after { content: ' →'; }
+.calm__back { justify-self: start; display: inline-block; padding: 0.4rem 0; }
+.calm > .calm__back { padding: 0.5rem 1rem; border-radius: 999px; background: var(--pine); }
+
+/* Breathing guides */
+.guide { display: grid; justify-items: center; gap: 0.4rem; margin: 0.6rem 0; padding: 0.8rem;
+  border: 1px solid var(--moss); border-radius: 14px; background: var(--field); text-align: center; }
+.guide p { margin: 0; }
+.guide__shape { position: relative; width: 7rem; height: 7rem; margin: 0.5rem 0; }
+.guide__circle { position: absolute; inset: 0; border: 3px solid var(--mint); border-radius: 50%;
+  background: radial-gradient(circle, rgb(169 220 181 / 45%), rgb(169 220 181 / 12%));
+  transition-property: scale; transition-timing-function: ease-in-out; }
+.guide__shape--box { border: 3px solid var(--moss); border-radius: 10px; }
+.guide__dot { position: absolute; width: 1.1rem; height: 1.1rem; margin: -0.55rem; border-radius: 50%;
+  background: var(--amber); transition-property: left, top; transition-timing-function: linear; }
+.guide__phase { font-size: 1.1rem; font-weight: 800; }
+.guide__count { font-size: 2.6rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.guide__round { color: var(--soft); font-size: 0.85rem; }
+.guide .button { min-width: 10rem; }
+.guide__note { color: var(--soft); font-size: 0.82rem; }
+/* Without motion there is no shape: the words and a larger countdown guide instead */
+:root[data-motion='paused'] .guide__shape { display: none; }
+:root[data-motion='paused'] .guide__count { font-size: 4rem; }
+
+/* Short phones: the whole guide, countdown and Stop together, stays in view */
+@media (max-height: 700px) and (max-width: 500px) {
+  .guide { gap: 0.15rem; padding: 0.5rem; }
+  .guide__shape { width: 4.5rem; height: 4.5rem; }
+  .guide__phase { font-size: 0.95rem; }
+  .guide__count, :root[data-motion='paused'] .guide__count { font-size: 2rem; }
+  .guide .button { min-height: 2.75rem; }
+  .guide__note { font-size: 0.75rem; line-height: 1.3; }
+}
+
 /* The crisis reply: solid, and it never moves */
 .crisis, .crisis * { animation: none !important; transition: none !important; }
 .crisis { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.55rem 0.65rem; border: 2px solid var(--alert);
@@ -417,4 +461,6 @@ legend { padding: 0; font-weight: 700; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .forest * { translate: none !important; } /* parallax */
   .motion-toggle { display: none; } /* nothing moves, so nothing to pause */
+  .guide__shape { display: none; }
+  .guide__count { font-size: 4rem; }
 }

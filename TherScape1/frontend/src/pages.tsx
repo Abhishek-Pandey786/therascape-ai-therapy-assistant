@@ -1,5 +1,4 @@
-// Placeholders until each screen is built. Links to the current pages are
-// plain anchors, so the browser leaves the new app.
+// The Help screen, and what Chat and Mood show before anyone is signed in.
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { HelpContent } from './Helplines'
@@ -22,15 +21,6 @@ export const ChatSignedOut = () => (
 export const MoodSignedOut = () => (
   <Card title="Mood">
     <p><Link to="/login">Log in</Link> or <Link to="/demo">try the demo</Link> to see your moods.</p>
-  </Card>
-)
-
-export const CalmPage = () => (
-  <Card title="Calm Zone">
-    <p className="muted">The new tools are not built yet. The current ones:</p>
-    <p><a href="/breathing-exercises">Breathing exercises</a></p>
-    <p><a href="/coping-strategies">Coping strategies</a></p>
-    <p><a href="/mindfulness">Mindfulness</a></p>
   </Card>
 )
 

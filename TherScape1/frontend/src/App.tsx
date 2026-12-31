@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { Demo, Login, Register, Welcome } from './account'
 import { ErrorMessage, post } from './api'
+import { CalmPage, CalmTool } from './Calm'
 import { ChatScreen } from './Chat'
 import { createChat } from './chatStore'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -9,7 +10,7 @@ import { ForestBackground } from './ForestBackground'
 import { CalmIcon, ChatIcon, HelpIcon, MoodIcon } from './icons'
 import { MoodScreen } from './Mood'
 import { MotionToggle } from './motion'
-import { CalmPage, ChatSignedOut, HelpPage, MoodSignedOut } from './pages'
+import { ChatSignedOut, HelpPage, MoodSignedOut } from './pages'
 import { useSession, type Session } from './session'
 import { useVisibleHeight } from './useVisibleHeight'
 import { createVoice } from './voice'
@@ -52,7 +53,8 @@ function Account({ session, onLeave }: { session: Session | null; onLeave: () =>
 /** One floating bar with every screen, and a marker that slides to the open one. */
 function Dock() {
   const { pathname } = useLocation()
-  const open = SCREENS.findIndex((screen) => screen.path === pathname)
+  // The first part of the path: a Calm Zone tool is still the Calm Zone
+  const open = SCREENS.findIndex((screen) => screen.path === `/${pathname.split('/')[1]}`)
   return (
     <nav className="dock" aria-label="Main">
       {open >= 0 && (
@@ -135,6 +137,7 @@ export function App() {
               <Route path="/chat" element={session && (chat && voice ? <ChatScreen chat={chat} voice={voice} /> : <ChatSignedOut />)} />
               <Route path="/mood" element={session && (chat
                 ? <MoodScreen chat={chat} mode={session.mode as 'demo' | 'user'} /> : <MoodSignedOut />)} />
+              <Route path="/calm/:tool" element={<CalmTool />} />
               {SCREENS.map(({ path, Page }) => Page && <Route key={path} path={path} element={<Page />} />)}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
