@@ -6,11 +6,17 @@ function colour(name: string) {
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 }
 
+// The glass with pure white behind it: the brightest it can ever look
+function glassOverWhite() {
+  const [, r, g, b, alpha] = css.match(/--glass: rgb\((\d+) (\d+) (\d+) \/ (\d+)%\);/)!.map(Number)
+  return [r, g, b].map((c) => (c * alpha + 255 * (100 - alpha)) / 100 / 255)
+}
+
 // WCAG 2 contrast ratio
-function contrast(a: string, b: string) {
+function contrast(a: number[], b: number[]) {
   const [light, dark] = [a, b]
-    .map((name) => {
-      const [r, g, b2] = colour(name).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .map((channels) => {
+      const [r, g, b2] = channels.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
       return 0.2126 * r + 0.7152 * g + 0.0722 * b2
     })
     .sort((x, y) => y - x)
@@ -19,10 +25,14 @@ function contrast(a: string, b: string) {
 
 describe('theme', () => {
   it.each([
-    ['ink', 'surface'], ['ink-soft', 'surface'], ['moss', 'surface'],
-    ['mist', 'pine'], ['amber', 'pine'], ['mist', 'banner'], ['pine', 'surface'],
+    ['mist', 'pine'], ['amber', 'pine'], ['pine', 'amber'], ['mist', 'banner'],
+    ['mist', 'field'], ['mist', 'alert-bg'], ['amber', 'alert-bg'],
   ])('%s on %s is readable (WCAG AA)', (text, background) => {
-    expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colour(text), colour(background))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each(['mist', 'soft', 'mint', 'amber'])('%s text on glass is readable over pure white (WCAG AA)', (text) => {
+    expect(contrast(colour(text), glassOverWhite())).toBeGreaterThanOrEqual(4.5)
   })
 
   it('stops all motion when reduced motion is asked for', () => {
