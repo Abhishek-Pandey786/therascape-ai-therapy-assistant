@@ -116,7 +116,8 @@ legend { padding: 0; font-weight: 700; }
 .number { color: var(--amber); font-weight: 800; white-space: nowrap; }
 .page > .error { margin-bottom: 1rem; }
 .success { font-weight: 700; color: var(--mint); }
-.small { font-size: 0.9rem; }
+.treatment-notice { padding: 0.5rem 0.8rem; border-left: 4px solid var(--amber); border-radius: 8px;
+  background: var(--field); font-size: 0.9rem; }
 
 .dialog { width: min(23rem, 100% - 2rem); padding: 1.5rem; border: 1px solid var(--fern); border-radius: var(--radius);
   background: var(--pine); color: var(--mist); box-shadow: var(--shadow); animation: rise 0.25s ease-out; }

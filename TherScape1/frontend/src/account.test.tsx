@@ -56,7 +56,9 @@ describe('welcome', () => {
   it('keeps the professional-treatment notice and offers three ways in', () => {
     open('/welcome')
 
-    expect(screen.getByText(DISCLAIMER)).toBeTruthy()
+    // Before the feature list and the buttons, where a phone shows it
+    const notice = screen.getByText(DISCLAIMER)
+    expect(notice.compareDocumentPosition(screen.getByRole('list'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     for (const name of ['Create account', 'Log in', 'Try the demo']) {
       expect(screen.getByRole('link', { name })).toBeTruthy()
     }

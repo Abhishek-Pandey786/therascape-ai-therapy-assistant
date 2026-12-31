@@ -35,6 +35,8 @@ export function Welcome() {
     <section className="card">
       <h1>Welcome to TheraScape</h1>
       <p>A demo of an AI chat companion for talking about how you feel.</p>
+      {/* High up, so it is on screen on a phone without scrolling */}
+      <p className="treatment-notice">{DISCLAIMER}</p>
       <ul>
         <li>Chat replies are written by an AI. It is not a therapist and can be wrong.</li>
         <li>Your messages are sent to an AI service, Groq, to write the replies.</li>
@@ -46,7 +48,6 @@ export function Welcome() {
         <Link className="button button--quiet" to="/login">Log in</Link>
         <Link className="button button--quiet" to="/demo">Try the demo</Link>
       </div>
-      <p className="muted small">{DISCLAIMER}</p>
     </section>
   )
 }
