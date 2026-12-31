@@ -10,6 +10,8 @@ import { ForestBackground } from './ForestBackground'
 import { CalmIcon, ChatIcon, HelpIcon, MoodIcon } from './icons'
 import { MoodScreen } from './Mood'
 import { MotionToggle } from './motion'
+import { SoundControl } from './SoundControl'
+import { createSounds } from './sounds'
 import { ChatSignedOut, HelpPage, MoodSignedOut } from './pages'
 import { useSession, type Session } from './session'
 import { useVisibleHeight } from './useVisibleHeight'
@@ -94,6 +96,7 @@ export function App() {
   const name = session?.name ?? ''
   const chat = useMemo(() => (mode === 'demo' || mode === 'user' ? createChat(mode, name) : null), [mode, name])
   const voice = useMemo(() => chat && createVoice(chat), [chat])
+  const [sounds] = useState(createSounds) // they carry on from screen to screen
   // Ending the conversation also ends its recording and reading aloud
   useEffect(() => voice?.attach(), [voice])
   useVisibleHeight()
@@ -117,6 +120,7 @@ export function App() {
           <div className="topbar__brand">
             <strong>TheraScape</strong>
             <MotionToggle />
+            <SoundControl sounds={sounds} voice={voice} />
           </div>
           {/* Only an account is asked first; leaving a demo loses nothing saved */}
           <Account session={session} onLeave={session?.mode === 'user' ? () => setAsking(true) : leave} />

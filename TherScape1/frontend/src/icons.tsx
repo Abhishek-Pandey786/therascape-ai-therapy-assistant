@@ -28,4 +28,10 @@ export const PlayIcon = () => <Icon><path d="M8 5l11 7-11 7z" /></Icon>
 export const MicIcon = () => (
   <Icon><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></Icon>
 )
+export const SoundIcon = () => (
+  <Icon><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /></Icon>
+)
+export const SoundOffIcon = () => (
+  <Icon><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M17 9.5l5 5M22 9.5l-5 5" /></Icon>
+)
 export const SendIcon = () => <Icon><path d="M4 12l16-8-6 16-3-6z" /><path d="M11 14l9-10" /></Icon>

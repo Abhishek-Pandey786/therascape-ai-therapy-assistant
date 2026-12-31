@@ -1,6 +1,7 @@
 // The chat screen. The conversation itself lives in chatStore.ts.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { ErrorMessage } from './api'
+import { EmojiPicker } from './EmojiPicker'
 import type { Chat, Item } from './chatStore'
 import { Companion } from './Companion'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -134,6 +135,7 @@ export function ChatScreen({ chat, voice }: { chat: Chat; voice: Voice }) {
   const { items, waiting, status, mood, moods, asking } = useSyncExternalStore(chat.subscribe, chat.get)
   const spoken = useSyncExternalStore(voice.subscribe, voice.get)
   const [draft, setDraft] = useState('')
+  const input = useRef<HTMLInputElement>(null)
   const log = useScroll(items, waiting, spoken.error)
   const [playing, setPlaying] = useState<Video | null>(null)
   // No list of suggestions once a conversation has had a crisis reply
@@ -206,7 +208,8 @@ export function ChatScreen({ chat, voice }: { chat: Chat; voice: Voice }) {
 
       {spoken.mode === 'voice' ? <VoicePanel voice={voice} state={spoken} waiting={waiting} /> : (
         <form className="composer" onSubmit={send}>
-          <input aria-label="Your message" placeholder="Type your message here..." autoComplete="off"
+          <EmojiPicker input={input} onInsert={setDraft} shut={crisisLast} />
+          <input ref={input} aria-label="Your message" placeholder="Type your message here..." autoComplete="off"
             enterKeyHint="send" value={draft} onChange={(event) => setDraft(event.target.value)} />
           <StopReading voice={voice} />
           {/* Not taking focus keeps a phone keyboard open after sending */}
