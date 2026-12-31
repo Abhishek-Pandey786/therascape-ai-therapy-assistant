@@ -21,8 +21,9 @@ function open(path: string, session: Session = { mode: 'none', name: null }) {
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent
 
 describe('navigation', () => {
-  it('moves between the four screens', () => {
-    open('/chat')
+  it('moves between the four screens', async () => {
+    open('/chat', { mode: 'demo', name: 'Tester' })
+    await screen.findByRole('navigation')
 
     for (const [name, title] of [['Mood', 'Mood'], ['Calm Zone', 'Calm Zone'],
       ['Help', 'Crisis Helplines'], ['Chat', 'Chat']]) {
@@ -66,7 +67,18 @@ describe('who is using the app', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))))
     render(<MemoryRouter initialEntries={['/help']}><App /></MemoryRouter>)
 
-    expect(await screen.findByText('Not signed in')).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeTruthy()
+  })
+})
+
+describe('signed out', () => {
+  it.each(['/welcome', '/login', '/register', '/demo'])('%s has a Help button and no navigation', async (path) => {
+    open(path)
+    await screen.findByRole('heading', { level: 1 })
+
+    expect(screen.queryByRole('navigation')).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'Help' }))
+    expect(heading()).toBe('Crisis Helplines')
   })
 })
 

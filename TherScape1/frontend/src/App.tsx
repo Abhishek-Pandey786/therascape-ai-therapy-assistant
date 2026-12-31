@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { Demo, Login, Register, Welcome } from './account'
 import { ErrorMessage, post } from './api'
 import { ForestBackground } from './ForestBackground'
@@ -16,17 +16,20 @@ const SCREENS = [
   { path: '/help', label: 'Help', Icon: HelpIcon, Page: HelpPage },
 ]
 
+const SIGNED_OUT_SCREENS = ['/welcome', '/login', '/register', '/demo']
+
 const CONFIRM_LOGOUT =
   'Log out? Your saved moods stay in your account, but this conversation will be cleared.'
 
-/** Name and "not saved" label, with the way out. */
+/** Signed out: Help, and the way in. Signed in: name, "not saved" label and the way out. */
 function Account({ session, onLeave }: { session: Session | null; onLeave: () => void }) {
-  if (!session) return null
-  if (session.mode === 'none') {
+  const { pathname } = useLocation()
+  // Help is offered before the session is known, too
+  if (!session || session.mode === 'none') {
     return (
       <div className="topbar__who">
-        <span>Not signed in</span>
-        <Link to="/welcome">Sign in</Link>
+        <NavLink to="/help" className="help-button"><HelpIcon />Help</NavLink>
+        {!SIGNED_OUT_SCREENS.includes(pathname) && <Link to="/welcome">Sign in</Link>}
       </div>
     )
   }
@@ -53,10 +56,12 @@ export function App() {
     navigate('/welcome')
   }
 
+  const signedIn = session?.mode === 'demo' || session?.mode === 'user'
+
   return (
     <>
       <ForestBackground />
-      <div className="shell">
+      <div className={signedIn ? 'shell' : 'shell shell--bare'}>
         <header className="topbar">
           <strong>TheraScape</strong>
           <Account session={session} onLeave={leave} />
@@ -77,14 +82,16 @@ export function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
-        <nav className="nav" aria-label="Main">
-          {SCREENS.map(({ path, label, Icon }) => (
-            <NavLink key={path} to={path}>
-              <Icon />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
+        {signedIn && (
+          <nav className="nav" aria-label="Main">
+            {SCREENS.map(({ path, label, Icon }) => (
+              <NavLink key={path} to={path}>
+                <Icon />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </div>
     </>
   )

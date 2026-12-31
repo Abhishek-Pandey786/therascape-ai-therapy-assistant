@@ -150,8 +150,8 @@ describe('demo', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Exit Demo' }))
 
-    expect(await screen.findByText('Not signed in')).toBeTruthy()
-    expect(heading()).toBe('Welcome to TheraScape')
+    await waitFor(() => expect(heading()).toBe('Welcome to TheraScape'))
+    expect(screen.queryByRole('navigation')).toBeNull()
     expect(sent).toEqual([['/api/logout', {}]])
     expect(confirm).not.toHaveBeenCalled()
   })
