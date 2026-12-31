@@ -81,6 +81,19 @@ Open <http://127.0.0.1:5000>. The mood dashboard for a logged-in user is at <htt
 
 To stop: press Ctrl+C in both terminals, then `docker compose down` (your data is kept).
 
+## New front end (in progress)
+
+A React + TypeScript version is being built in `TherScape1/frontend` and is served at http://127.0.0.1:5000/app/. The current pages stay in use until it is complete. It needs Node.js 22.22.2 or later.
+
+```powershell
+cd TherScape1\frontend
+npm ci
+npm run build   # type check, then build into dist/
+npm test
+```
+
+For live reloading run `npm run dev` with Flask running, and open the address it prints.
+
 ## Tests
 
 ```powershell

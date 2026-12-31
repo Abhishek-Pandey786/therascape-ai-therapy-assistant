@@ -26,5 +26,7 @@ def create_app():
     # Register blueprints
     from app.routes import main
     app.register_blueprint(main)
+    from app.frontend import frontend
+    app.register_blueprint(frontend)
     
     return app 
