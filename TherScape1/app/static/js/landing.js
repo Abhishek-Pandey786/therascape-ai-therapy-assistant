@@ -15,7 +15,6 @@ class LandingPageManager {
     init() {
         this.setupEventListeners();
         this.setupAnimations();
-        this.checkSystemStatus();
     }
 
     setupEventListeners() {
@@ -44,49 +43,6 @@ class LandingPageManager {
             element.style.animation = 'fadeInUp 0.6s ease-out forwards';
             element.style.opacity = '0';
         });
-    }
-
-    async checkSystemStatus() {
-        // Check if Java backend is running
-        try {
-            const response = await fetch('http://localhost:8080/api/health', {
-                method: 'GET',
-                timeout: 3000
-            });
-            
-            if (response.ok) {
-                this.updateSystemStatus('backend', true);
-            } else {
-                this.updateSystemStatus('backend', false);
-            }
-        } catch (error) {
-            this.updateSystemStatus('backend', false);
-        }
-        
-        // Check database status (implied if backend is up)
-        this.updateSystemStatus('database', true);
-        this.updateSystemStatus('ai', true);
-    }
-
-    updateSystemStatus(service, isOnline) {
-        const statusItems = document.querySelectorAll('.status-item');
-        const serviceMap = {
-            'ai': 0,
-            'database': 1,
-            'backend': 2
-        };
-        
-        const index = serviceMap[service];
-        if (index !== undefined && statusItems[index]) {
-            const dot = statusItems[index].querySelector('.status-dot');
-            if (isOnline) {
-                dot.classList.add('online');
-                dot.classList.remove('offline');
-            } else {
-                dot.classList.add('offline');
-                dot.classList.remove('online');
-            }
-        }
     }
 
     handleAuthClick(e, btn) {
@@ -137,15 +93,6 @@ class LandingPageManager {
 // Initialize landing page when DOM is loaded
 document.addEventListener('DOMContentLoaded', function() {
     new LandingPageManager();
-});
-
-// Handle page visibility change
-document.addEventListener('visibilitychange', function() {
-    if (document.visibilityState === 'visible') {
-        // Refresh system status when page becomes visible
-        const manager = new LandingPageManager();
-        manager.checkSystemStatus();
-    }
 });
 
 // Export for potential use in other scripts

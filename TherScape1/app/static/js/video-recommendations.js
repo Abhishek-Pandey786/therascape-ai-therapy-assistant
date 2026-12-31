@@ -189,7 +189,6 @@ function createVideoCard(video) {
     // Add click event to open video
     card.addEventListener('click', () => {
         openVideoModal(video);
-        recordVideoInteraction(video.id, 'view');
     });
     
     return card;
@@ -228,7 +227,6 @@ function updateSidebarVideoRecommendations(videos) {
         // Add click event
         item.addEventListener('click', () => {
             openVideoModal(video);
-            recordVideoInteraction(video.id, 'view');
         });
         
         sidebarList.appendChild(item);
@@ -287,9 +285,6 @@ function openVideoModal(video) {
     
     // Show modal
     videoModal.style.display = 'flex';
-    
-    // Track interaction
-    recordVideoInteraction(video.id, 'open_modal');
 }
 
 // Close video modal
@@ -344,25 +339,6 @@ function formatTherapyTechnique(technique) {
         .split(' ')
         .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
         .join(' ');
-}
-
-// Record video interaction for analytics
-function recordVideoInteraction(videoId, interactionType) {
-    if (!videoId || !window.userContext?.name) return;
-    
-    fetch('/api/video-interaction', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            videoId: videoId,
-            username: window.userContext.name,
-            interactionType: interactionType
-        })
-    }).catch(error => {
-        console.log('Video interaction tracking failed:', error);
-    });
 }
 
 // Add video recommendations to chat response

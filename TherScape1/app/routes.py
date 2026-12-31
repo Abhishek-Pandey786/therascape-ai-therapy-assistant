@@ -2,8 +2,8 @@ from flask import Blueprint, render_template, request, jsonify, session, redirec
 from app.models.therapy_bot import get_chat_response, analyze_mood, combine_emotional_context
 from app.models.mood_scene_mapping import mood_scene_mapper, MoodCategory
 from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
+from app.models.videos import videos_for
 from app.services.auth_service import auth_service
-from app.services.enhanced_video_service import enhanced_video_service
 from app.services.mood_tracking_service import mood_tracking_service
 from datetime import datetime
 import os
@@ -178,7 +178,7 @@ def chat():
         mood_tracking_service.save_mood(emotional_context, 'chat')
         
         # Import video recommendation intelligence
-        from app.models.therapy_bot import should_recommend_video, get_video_recommendation_context
+        from app.models.therapy_bot import should_recommend_video
         
         # Get current conversation from session
         conversation = session.get('conversation', [])
@@ -207,37 +207,8 @@ def chat():
         if should_recommend:
             print(f"Video recommendation triggered: {recommendation_reason}")
             
-            # Get video recommendations based on detected emotion
-            # Enhanced: Get personalized video recommendations
-            try:
-                video_context = get_video_recommendation_context(emotional_context, user_message)
-                
-                if session.get('authenticated', False) and session.get('user_data'):
-                    username = session['user_data']['username']
-                    video_recommendations = enhanced_video_service.get_personalized_video_recommendations(
-                        username, analysis_result, max_duration=20
-                    )
-                else:
-                    # For demo users, get quick help videos
-                    video_recommendations = enhanced_video_service.get_quick_help_videos(emotional_context)
-                
-                formatted_videos = video_recommendations[:3]  # Top 3 videos
-                
-                # Increment video recommendation count
-                session['videos_recommended_count'] = videos_recommended_count + 1
-                
-            except Exception as e:
-                print(f"Video service error: {e}")
-                # Fallback to mock data for testing when Java backend is not available
-                formatted_videos = get_mock_video_recommendations(emotional_context)
-                if formatted_videos:
-                    session['videos_recommended_count'] = videos_recommended_count + 1
-            
-            # If no videos from service, use mock data
-            if not formatted_videos:
-                formatted_videos = get_mock_video_recommendations(emotional_context)
-                if formatted_videos:
-                    session['videos_recommended_count'] = videos_recommended_count + 1
+            formatted_videos = videos_for(emotional_context)
+            session['videos_recommended_count'] = videos_recommended_count + 1
         else:
             print(f"Video recommendation not triggered: {recommendation_reason}")
             # No videos recommended - empty list
@@ -448,115 +419,6 @@ def store_mood_data(emotion):
     if 'mood_data' not in session:
         session['mood_data'] = []
 
-def get_mock_video_recommendations(emotion):
-    """Mock video recommendations for testing when backend is not available"""
-    mock_videos = {
-        'anxious': [
-            {
-                'id': 'mock_1',
-                'title': '5-Minute Anxiety Relief Breathing',
-                'description': 'Quick breathing exercise to calm your mind and reduce anxiety symptoms instantly.',
-                'videoUrl': 'https://www.youtube.com/watch?v=YRPh_GaiL8s',
-                'thumbnailUrl': 'https://img.youtube.com/vi/YRPh_GaiL8s/maxresdefault.jpg',
-                'duration': 5,
-                'primaryMoodCategory': 'anxious',
-                'therapyTechnique': 'breathing_exercises',
-                'contentType': 'meditation',
-                'difficultyLevel': 'beginner',
-                'crisisSafe': True,
-                'averageRating': 4.8,
-                'interactiveFeatures': ['breathing guide', 'progress tracker'],
-                'tags': ['quick', 'beginner', 'crisis safe']
-            },
-            {
-                'id': 'mock_2',
-                'title': 'Forest Meditation for Anxiety',
-                'description': 'Guided meditation in a peaceful forest setting to help reduce anxiety and stress.',
-                'videoUrl': 'https://www.youtube.com/watch?v=inpok4MKVLM',
-                'thumbnailUrl': 'https://img.youtube.com/vi/inpok4MKVLM/maxresdefault.jpg',
-                'duration': 15,
-                'primaryMoodCategory': 'anxious',
-                'therapyTechnique': 'mindfulness_meditation',
-                'contentType': 'meditation',
-                'difficultyLevel': 'beginner',
-                'crisisSafe': True,
-                'averageRating': 4.6,
-                'interactiveFeatures': ['nature sounds', 'guided meditation'],
-                'tags': ['nature', 'mindfulness', 'medium']
-            },
-            {
-                'id': 'mock_3',
-                'title': 'Progressive Muscle Relaxation',
-                'description': 'Step-by-step muscle relaxation technique to release physical tension and anxiety.',
-                'videoUrl': 'https://www.youtube.com/watch?v=86HUcX8ZtAk',
-                'thumbnailUrl': 'https://img.youtube.com/vi/86HUcX8ZtAk/maxresdefault.jpg',
-                'duration': 20,
-                'primaryMoodCategory': 'anxious',
-                'therapyTechnique': 'progressive_muscle_relaxation',
-                'contentType': 'therapy',
-                'difficultyLevel': 'intermediate',
-                'crisisSafe': True,
-                'averageRating': 4.7,
-                'interactiveFeatures': ['muscle tension guide', 'relaxation tracker'],
-                'tags': ['progressive', 'muscle relaxation', 'medium']
-            }
-        ],
-        'stressed': [
-            {
-                'id': 'mock_4',
-                'title': 'Beach Stress Relief Meditation',
-                'description': 'Calming beach visualization to wash away stress and tension.',
-                'videoUrl': 'https://www.youtube.com/watch?v=lFcSrYw-ARY',
-                'thumbnailUrl': 'https://img.youtube.com/vi/lFcSrYw-ARY/maxresdefault.jpg',
-                'duration': 10,
-                'primaryMoodCategory': 'stressed',
-                'therapyTechnique': 'guided_imagery',
-                'contentType': 'meditation',
-                'difficultyLevel': 'beginner',
-                'crisisSafe': True,
-                'averageRating': 4.5,
-                'interactiveFeatures': ['ocean sounds', 'visualization guide'],
-                'tags': ['beach', 'stress relief', 'short']
-            },
-            {
-                'id': 'mock_5',
-                'title': 'Quick Stress-Busting Exercises',
-                'description': 'Simple physical exercises to quickly release stress and boost energy.',
-                'videoUrl': 'https://www.youtube.com/watch?v=1ZYbU82GVz4',
-                'thumbnailUrl': 'https://img.youtube.com/vi/1ZYbU82GVz4/maxresdefault.jpg',
-                'duration': 8,
-                'primaryMoodCategory': 'stressed',
-                'therapyTechnique': 'physical_activity',
-                'contentType': 'exercise',
-                'difficultyLevel': 'beginner',
-                'crisisSafe': True,
-                'averageRating': 4.4,
-                'interactiveFeatures': ['exercise tracker', 'energy boost'],
-                'tags': ['exercise', 'quick', 'energy']
-            }
-        ],
-        'sad': [
-            {
-                'id': 'mock_6',
-                'title': 'Uplifting Mindfulness Practice',
-                'description': 'Gentle mindfulness practice designed to lift your spirits and bring inner peace.',
-                'videoUrl': 'https://www.youtube.com/watch?v=ZToicYcHIOU',
-                'thumbnailUrl': 'https://img.youtube.com/vi/ZToicYcHIOU/maxresdefault.jpg',
-                'duration': 12,
-                'primaryMoodCategory': 'sad',
-                'therapyTechnique': 'mindfulness_meditation',
-                'contentType': 'meditation',
-                'difficultyLevel': 'beginner',
-                'crisisSafe': True,
-                'averageRating': 4.6,
-                'interactiveFeatures': ['mood tracking', 'gentle guidance'],
-                'tags': ['uplifting', 'mindfulness', 'gentle']
-            }
-        ]
-    }
-    
-    # Return videos for the specific emotion, or default to anxious videos
-    return mock_videos.get(emotion.lower(), mock_videos['anxious'])[:3]
     
     # Map emotions to numerical values (1-10)
     emotion_scores = {
@@ -660,25 +522,6 @@ def login_api():
     session['mood_data'] = []
     
     return jsonify(result), 200
-
-@main.route('/api/videos/mood/<mood>')
-def get_videos_by_mood(mood):
-    """Get video recommendations for a specific mood"""
-    try:
-        videos = enhanced_video_service.get_popular_videos(mood)
-        formatted_videos = videos
-        
-        return jsonify({
-            'success': True,
-            'mood': mood,
-            'videos': formatted_videos,
-            'count': len(formatted_videos)
-        })
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'message': f'Error fetching videos: {str(e)}'
-        }), 500
 
 # API Routes
 @main.route('/api/mood-analysis', methods=['POST'])
@@ -931,7 +774,7 @@ def get_dashboard_data():
         recent_videos = []
         if mood_history:
             latest_mood = mood_history[0].get('mood', 'neutral')
-            recent_videos = enhanced_video_service.get_popular_videos(latest_mood, limit=3)
+            recent_videos = videos_for(latest_mood)
         
         # Format data
         chart_data = mood_tracking_service.format_mood_history_for_chart(mood_history)
@@ -1228,34 +1071,6 @@ def logout_api():
             'success': False,
             'message': f'Error during logout: {str(e)}'
         }), 500
-
-@main.route('/api/video-interaction', methods=['POST'])
-def record_video_interaction():
-    """Record user interaction with videos for analytics"""
-    try:
-        data = request.json
-        
-        if not data:
-            return jsonify({'error': 'No data provided'}), 400
-        
-        video_id = data.get('videoId')
-        username = data.get('username')
-        interaction_type = data.get('interactionType')
-        
-        if not all([video_id, username, interaction_type]):
-            return jsonify({'error': 'Missing required fields'}), 400
-        
-        # Record interaction with enhanced video service
-        success = enhanced_video_service.record_video_interaction(video_id, username, interaction_type)
-        
-        if success:
-            return jsonify({'success': True, 'message': 'Interaction recorded'})
-        else:
-            return jsonify({'success': False, 'message': 'Failed to record interaction'}), 500
-            
-    except Exception as e:
-        print(f"Error recording video interaction: {e}")
-        return jsonify({'error': 'Internal server error'}), 500
 
 def get_mood_description(mood: MoodCategory) -> str:
     """Get human-readable description for mood categories"""

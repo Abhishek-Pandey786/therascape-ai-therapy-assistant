@@ -850,32 +850,3 @@ def should_recommend_video(user_message, conversation_history, emotional_context
     
     # Don't recommend videos for general conversation
     return False, "No clear indication that user needs video support at this time"
-
-
-def get_video_recommendation_context(emotional_context, user_message):
-    """
-    Generate appropriate context for video recommendations based on user's emotional state
-    """
-    if not emotional_context:
-        return "general"
-    
-    primary_emotion, _ = _emotion_and_intensity(emotional_context)
-    user_message_lower = user_message.lower()
-    
-    # Map emotions to video types as per guidelines
-    emotion_video_mapping = {
-        'sad': 'uplifting',
-        'depressed': 'motivational', 
-        'anxious': 'breathing_exercise',
-        'nervous': 'guided_meditation',
-        'angry': 'grounding',
-        'frustrated': 'relaxation',
-        'overwhelmed': 'mindfulness',
-        'stressed': 'calming'
-    }
-    
-    # Check for sleep-related issues
-    if any(word in user_message_lower for word in ['sleep', 'insomnia', 'tired', 'exhausted', 'can\'t sleep']):
-        return 'bedtime_relaxation'
-    
-    return emotion_video_mapping.get(primary_emotion, 'general')
