@@ -4,7 +4,7 @@ Everything the new front end draws or bundles. Add a row when you add an asset.
 
 | Asset | Where | Source | Licence |
 |---|---|---|---|
-| Forest background (ridge, pines, mist, fireflies) | `src/ForestBackground.tsx`, `src/theme.css` | Drawn in code for this project | CC0 1.0 |
+| Forest background (moon, stars, ridge, pines, mist, fireflies) | `src/forest.ts`, `src/ForestBackground.tsx`, `src/theme.css` | Drawn in code for this project | CC0 1.0 |
 | Paper grain | `src/theme.css` (SVG noise filter) | Made for this project | CC0 1.0 |
 | Navigation icons | `src/icons.tsx` | Drawn for this project | CC0 1.0 |
 | Tab icon | `public/favicon.svg` | Drawn for this project | CC0 1.0 |

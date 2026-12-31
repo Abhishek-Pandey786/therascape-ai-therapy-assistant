@@ -1,46 +1,44 @@
-// Layered forest drawn in code: far ridge, mid pines, mist, near foliage.
+// Layered forest drawn in code: sky with moon and stars, far ridge, middle
+// pines, mist, near pines. Each moving layer is its own element, so the browser
+// can move it without redrawing the others.
+import { FAR, MIDDLE_LAND, MIDDLE_TREES, NEAR_LAND, NEAR_TREES, UNDERGROWTH, type Tree } from './forest'
 
-// One pine as a path: three stacked triangles, standing on (x, base)
-function pine(x: number, base: number, height: number) {
-  const half = height * 0.26
-  return [0, 1, 2]
-    .map((tier) => {
-      const bottom = base - tier * height * 0.25
-      const width = half * (1 - tier * 0.22)
-      return `M${x - width} ${bottom}L${x} ${bottom - height * 0.5}L${x + width} ${bottom}Z`
-    })
-    .join('')
-}
-
-// Uneven but the same on every render
-function pines(count: number, base: number, height: number) {
-  return Array.from({ length: count }, (_, i) => {
-    const wobble = ((i * 37) % 17) / 17
-    return pine((i + wobble * 0.6) * (1440 / (count - 1)), base + wobble * 24, height * (0.7 + wobble * 0.6))
-  }).join('')
-}
-
-const FAR = 'M0 430 Q180 330 390 400 T790 385 T1140 360 T1440 395 V600 H0Z'
-const MIDDLE = pines(26, 525, 150) + 'M0 515H1440V600H0Z'
-const NEAR = pines(9, 615, 260) + 'M0 575Q360 540 720 575T1440 565V600H0Z'
+// [left %, top %, size px]
+const STARS = [
+  [6, 17, 2], [14, 33, 1.5], [21, 9, 1.5], [33, 24, 2], [47, 15, 1.5], [58, 29, 1.5],
+  [66, 8, 2], [79, 36, 1.5], [88, 12, 2], [95, 27, 1.5], [9, 48, 1.5], [91, 46, 2],
+]
 const FIREFLIES = [[12, 68], [27, 80], [44, 62], [63, 74], [78, 58], [90, 82]]
+
+const shapes = (trees: Tree[]) => trees.map((tree) => tree.path).join('')
+
+function Layer({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <svg className={className} viewBox="0 0 1440 600" preserveAspectRatio="xMidYMax slice">
+      {children}
+    </svg>
+  )
+}
 
 export function ForestBackground() {
   return (
     <div className="forest" aria-hidden="true">
-      <svg viewBox="0 0 1440 600" preserveAspectRatio="xMidYMax slice">
-        <defs>
-          <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#eef3ec" stopOpacity="0" />
-            <stop offset="0.6" stopColor="#eef3ec" stopOpacity="0.45" />
-            <stop offset="1" stopColor="#eef3ec" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={FAR} fill="#4f7f6c" />
-        <path d={MIDDLE} fill="#2f5d46" />
-        <rect className="forest__mist" x="-100" y="420" width="1640" height="150" fill="url(#mist)" />
-        <path className="forest__near" d={NEAR} fill="#0f2a22" />
-      </svg>
+      {STARS.map(([left, top, size]) => (
+        <span key={left} className="forest__star"
+          style={{ left: `${left}%`, top: `${top}%`, width: size, height: size }} />
+      ))}
+      <span className="forest__moon" />
+      <Layer>
+        <path d={FAR} fill="#44705f" />
+        <path d={shapes(MIDDLE_TREES)} fill="#2a5442" />
+        <path d={shapes(UNDERGROWTH)} fill="#2a5442" />
+        <path d={MIDDLE_LAND} fill="#2a5442" />
+      </Layer>
+      <div className="forest__mist" />
+      <Layer className="forest__near">
+        <path d={shapes(NEAR_TREES)} fill="#0f2a22" />
+        <path d={NEAR_LAND} fill="#0f2a22" />
+      </Layer>
       {FIREFLIES.map(([left, top], i) => (
         <span key={left} className="forest__firefly"
           style={{ left: `${left}%`, top: `${top}%`, animationDelay: `${-i * 1.7}s` }} />
