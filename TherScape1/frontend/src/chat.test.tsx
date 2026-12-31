@@ -198,6 +198,27 @@ describe('videos', () => {
     expect(document.querySelector('.chat__videos summary')!.textContent).toBe('Videos (2)')
   })
 
+  it('takes the list away for good after a crisis reply', async () => {
+    await open({ reply })
+    await send('video')
+    expect(document.querySelector('.chat__videos')).not.toBeNull()
+
+    await send('crisis')
+    await send('video')
+
+    expect(document.querySelector('.chat__videos')).toBeNull()
+    expect(cards()).toHaveLength(2) // the replies themselves keep what Flask attached
+  })
+
+  it('has no list after restoring a conversation with a crisis reply', async () => {
+    await open({ reply, saved: [{ sender: 'user', content: 'x' }, { sender: 'bot', content: 'helplines', crisis: true }] })
+
+    await send('video')
+
+    expect(cards()).toHaveLength(1)
+    expect(document.querySelector('.chat__videos')).toBeNull()
+  })
+
   it('does not restore cards, as the old chat did not', async () => {
     await open({ saved: [{ sender: 'user', content: 'video' }, { sender: 'bot', content: 'ok' }] })
 
@@ -233,7 +254,7 @@ describe('videos', () => {
     await wait(2500)
 
     expect(player()).toBeNull()
-    expect(menus.map((menu) => menu.open)).toEqual([false, false])
+    expect(menus.map((menu) => menu.open)).toEqual(menus.map(() => false))
     expect(within(log()).getByRole('alert')).toBeTruthy()
   })
 })

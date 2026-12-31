@@ -128,7 +128,10 @@ export function ChatScreen({ chat }: { chat: Chat }) {
   const [draft, setDraft] = useState('')
   const log = useScroll(items, waiting)
   const [playing, setPlaying] = useState<Video | null>(null)
-  const recommended = items.findLast((item) => item.videos)?.videos?.slice(0, 3)
+  // No list of suggestions once a conversation has had a crisis reply
+  const recommended = items.some((item) => item.kind === 'crisis')
+    ? undefined
+    : items.findLast((item) => item.videos)?.videos?.slice(0, 3)
 
   useEffect(() => {
     chat.open()
