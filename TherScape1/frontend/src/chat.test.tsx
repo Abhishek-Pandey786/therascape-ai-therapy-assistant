@@ -122,6 +122,28 @@ it('lists a mood for real messages only: none on load, none for a crisis', async
   expect(currentMood()).toBe('😔 Sad')
 })
 
+describe('the mood after a reload', () => {
+  const reply = (emotion: string): Saved => ({ sender: 'bot', content: 'reply', emotion })
+  const said: Saved = { sender: 'user', content: 'x' }
+
+  it.each([['demo', GUEST], ['account', SAM]])('is that of the last reply (%s)', async (_, session) => {
+    await open({ session, saved: [said, reply('Happy'), said, reply('Stressed')] })
+    if (session === SAM) {
+      fireEvent.click(screen.getByRole('button', { name: 'Continue Chat' }))
+      await wait(0)
+    }
+
+    expect(currentMood()).toBe('😵 Stressed')
+    expect(moods()).toEqual([]) // the recent list is for this visit only
+  })
+
+  it('stays empty when the conversation ends in a crisis reply', async () => {
+    await open({ saved: [said, reply('Happy'), said, { sender: 'bot', content: 'helplines', crisis: true }] })
+
+    expect(currentMood()).toBe('-')
+  })
+})
+
 it('says where to see videos, until the new chat shows them', async () => {
   await open({ reply: () => ({ success: true, response: 'below', videos: [{ id: 'abc' }] }) })
 

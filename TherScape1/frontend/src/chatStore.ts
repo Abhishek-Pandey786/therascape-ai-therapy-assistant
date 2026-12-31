@@ -52,7 +52,7 @@ async function getJson(url: string) {
   return response.json()
 }
 
-type Saved = { sender: 'user' | 'bot'; content: string; crisis?: boolean }
+type Saved = { sender: 'user' | 'bot'; content: string; crisis?: boolean; emotion?: string }
 
 export type Chat = ReturnType<typeof createChat>
 
@@ -88,6 +88,10 @@ export function createChat(mode: 'demo' | 'user', name: string) {
         item(sender === 'user' ? 'user' : crisis ? 'crisis' : 'bot', content))
       sent += saved.filter((message) => message.sender === 'user').length
       set({ items: [...restored, ...state.items] })
+      // The header shows the last reply's mood again, but not after a crisis,
+      // and never over that of a message sent in the meantime
+      const last = saved.filter((message) => message.sender === 'bot').at(-1)
+      if (last?.emotion && !last.crisis && state.mood === '-') set({ mood: last.emotion })
       return restored.length
     } catch {
       return 0 // carry on without it
