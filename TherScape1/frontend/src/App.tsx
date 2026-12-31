@@ -7,8 +7,9 @@ import { createChat } from './chatStore'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ForestBackground } from './ForestBackground'
 import { CalmIcon, ChatIcon, HelpIcon, MoodIcon } from './icons'
+import { MoodScreen } from './Mood'
 import { MotionToggle } from './motion'
-import { CalmPage, ChatSignedOut, HelpPage, MoodPage } from './pages'
+import { CalmPage, ChatSignedOut, HelpPage, MoodSignedOut } from './pages'
 import { useSession, type Session } from './session'
 import { useVisibleHeight } from './useVisibleHeight'
 import { createVoice } from './voice'
@@ -18,7 +19,7 @@ export const DEMO_NOTICE = 'Demo only. Use made-up messages, not personal inform
 
 const SCREENS = [
   { path: '/chat', label: 'Chat', Icon: ChatIcon, Page: null }, // needs the conversation; see below
-  { path: '/mood', label: 'Mood', Icon: MoodIcon, Page: MoodPage },
+  { path: '/mood', label: 'Mood', Icon: MoodIcon, Page: null }, // as chat
   { path: '/calm', label: 'Calm Zone', Icon: CalmIcon, Page: CalmPage },
   { path: '/help', label: 'Help', Icon: HelpIcon, Page: HelpPage },
 ]
@@ -132,6 +133,8 @@ export function App() {
                 <Route path="/login" element={<Login onSessionChange={refresh} />} />
                 <Route path="/demo" element={<Demo onSessionChange={refresh} />} />
               <Route path="/chat" element={session && (chat && voice ? <ChatScreen chat={chat} voice={voice} /> : <ChatSignedOut />)} />
+              <Route path="/mood" element={session && (chat
+                ? <MoodScreen chat={chat} mode={session.mode as 'demo' | 'user'} /> : <MoodSignedOut />)} />
               {SCREENS.map(({ path, Page }) => Page && <Route key={path} path={path} element={<Page />} />)}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

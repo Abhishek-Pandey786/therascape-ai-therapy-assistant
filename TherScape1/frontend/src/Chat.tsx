@@ -13,14 +13,14 @@ import { ModeSwitch, StopReading, VoicePanel } from './VoiceControls'
 export const CHAT_DISCLAIMER =
   'Not a replacement for professional mental health treatment. In a crisis, contact a helpline.'
 
-const MOOD_EMOJI: Record<string, string> = {
+export const MOOD_EMOJI: Record<string, string> = {
   Happy: '😊', Sad: '😔', Anxious: '😰', Angry: '😠', Stressed: '😵', Depressed: '😞', Neutral: '🤖',
 }
 
 const CALLS = [['14416', 'Call Tele-MANAS 14416'], ['18008914416', 'Call 1-800-891-4416'], ['112', 'Call 112']]
 
 /** Never animated: see .crisis in theme.css. */
-function CrisisBlock({ text }: { text: string }) {
+export function CrisisBlock({ text }: { text: string }) {
   return (
     <div className="crisis" role="alert">
       <div className="crisis__text">

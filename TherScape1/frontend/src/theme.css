@@ -259,6 +259,41 @@ legend { padding: 0; font-weight: 700; }
   background: var(--field); color: var(--mist); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
 .voice__note { margin: 0.25rem 0 0; color: var(--soft); font-size: 0.7rem; line-height: 1.35; text-align: center; }
 
+/* Mood page */
+.mood { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr); }
+.mood .card { margin: 0; }
+.mood h3 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.mood__heading { margin: 0.2rem 0 -0.2rem; font-size: 1.2rem; text-shadow: 0 1px 6px rgb(0 0 0 / 80%); }
+.mood__views { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--moss);
+  border-radius: 999px; }
+.mood__views button { min-height: 2.6rem; border: 0; border-radius: 999px; background: none; color: var(--mist);
+  font: inherit; font-weight: 700; cursor: pointer; }
+.mood__views button[aria-pressed='true'] { background: var(--amber); color: var(--pine); }
+.mood__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.8rem; }
+.mood__latest { display: grid; grid-template-columns: auto 1fr; gap: 0 0.7rem; align-items: center; margin: 0; }
+.mood__latest span { grid-row: span 2; font-size: 2.2rem; }
+.mood__latest strong { font-size: 1.3rem; }
+.mood__latest small { color: var(--soft); }
+.mood__list { margin: 0; padding: 0; list-style: none; }
+.mood__list time { float: right; color: var(--soft); font-size: 0.82rem; }
+.mood__form { display: grid; gap: 0.7rem; }
+.mood__form p { margin: 0; }
+.mood__form p[role='status']:empty { display: none; }
+.mood__form textarea { width: 100%; padding: 0.6rem 0.8rem; border: 2px solid var(--fern); border-radius: 12px;
+  background: var(--field); color: var(--mist); font: inherit; resize: vertical; }
+.mood__form input[type='range'] { min-height: 2.6rem; padding: 0; border: 0; background: none; accent-color: var(--amber); }
+.chart { min-width: 0; }
+.chart svg { display: block; max-width: 100%; fill: var(--soft); font-size: 11px; }
+.chart__grid { stroke: rgb(238 243 236 / 16%); }
+.chart__line { fill: none; stroke: var(--amber); stroke-width: 2; stroke-linejoin: round; }
+.chart__dot { fill: var(--amber); stroke: var(--pine); stroke-width: 2; }
+.chart__value { fill: var(--mist); font-weight: 800; }
+.chart__target { fill: transparent; }
+.chart details { margin-top: 0.4rem; font-size: 0.85rem; }
+.chart summary { cursor: pointer; }
+.chart table { width: 100%; margin-top: 0.4rem; border-collapse: collapse; }
+.chart th, .chart td { padding: 0.2rem 0.4rem 0.2rem 0; border-bottom: 1px solid rgb(238 243 236 / 14%); text-align: left; }
+
 /* The crisis reply: solid, and it never moves */
 .crisis, .crisis * { animation: none !important; transition: none !important; }
 .crisis { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.55rem 0.65rem; border: 2px solid var(--alert);

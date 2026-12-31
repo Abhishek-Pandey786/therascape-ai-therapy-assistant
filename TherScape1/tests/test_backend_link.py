@@ -1,4 +1,7 @@
 """Flask's side of the Java backend, with the backend replaced by a fake."""
+
+from datetime import datetime, timedelta
+
 import pytest
 import requests
 
@@ -141,3 +144,25 @@ def test_the_app_refuses_a_missing_or_public_secret_key(monkeypatch, key):
 
     with pytest.raises(RuntimeError, match='SECRET_KEY'):
         create_app()
+
+
+@pytest.mark.parametrize('status, expected', [(401, 'log in again'), (500, 'could not be loaded')])
+def test_an_unreadable_history_is_an_error_not_an_empty_one(client, backend, monkeypatch, status, expected):
+    log_in(client)
+    monkeypatch.setattr(requests, 'get', lambda *args, **kwargs: Reply(status, {}))
+
+    response = client.get('/api/mood-history')
+
+    assert response.status_code == 502
+    assert expected in response.get_json()['message']
+
+
+def test_conversation_moods_carry_a_time_and_skip_crisis_messages(client, backend):
+    client.post('/api/start-demo', json={'name': 'Guest'})
+
+    client.post('/chat', json={'message': 'I am so anxious about tomorrow'})
+    client.post('/chat', json={'message': 'I want to kill myself'})
+
+    entries = client.get('/get_mood_data').get_json()['mood_data']
+    assert [entry['emotion'] for entry in entries] == ['Anxious']
+    assert datetime.fromisoformat(entries[0]['at']).utcoffset() == timedelta(0)

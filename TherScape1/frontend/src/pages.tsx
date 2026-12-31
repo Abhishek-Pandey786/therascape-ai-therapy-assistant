@@ -19,10 +19,9 @@ export const ChatSignedOut = () => (
   </Card>
 )
 
-export const MoodPage = () => (
+export const MoodSignedOut = () => (
   <Card title="Mood">
-    <p className="muted">The new mood screen is not built yet.</p>
-    <p><a href="/dashboard">Open the current dashboard</a></p>
+    <p><Link to="/login">Log in</Link> or <Link to="/demo">try the demo</Link> to see your moods.</p>
   </Card>
 )
 

@@ -5,8 +5,8 @@ from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
 from app.models.video_talk import wants_videos
 from app.models.videos import videos_for
 from app.services.auth_service import auth_service
-from app.services.mood_tracking_service import mood_tracking_service
-from datetime import datetime
+from app.services.mood_tracking_service import HistoryUnavailable, mood_tracking_service
+from datetime import datetime, timezone
 import os
 
 main = Blueprint('main', __name__)
@@ -457,6 +457,7 @@ def store_mood_data(emotion):
     # Add to mood data
     session['mood_data'].append({
         'date': current_date,
+        'at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         'score': score,
         'emotion': emotion
     })
@@ -942,7 +943,10 @@ def get_mood_history():
             }), 401
         
         # Get mood history from Java backend
-        mood_history = mood_tracking_service.get_user_mood_history()
+        try:
+            mood_history = mood_tracking_service.load_history()
+        except HistoryUnavailable as error:
+            return jsonify({'success': False, 'message': str(error)}), 502
         
         return jsonify({
             'success': True,
