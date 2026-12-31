@@ -373,6 +373,21 @@ def clear_conversation():
         'new_session_id': session['session_id']
     })
 
+@main.route('/api/session', methods=['GET'])
+def session_info():
+    """Who is using the app, by the same rules as the chat page. Nothing secret."""
+    user_data = session.get('user_data') or {}
+    if session.get('demoMode') == 'true':
+        mode, name = 'demo', user_data.get('name', 'Guest')
+    elif user_data:
+        mode, name = 'user', user_data.get('name', 'User')
+    else:
+        mode, name = 'none', None
+
+    response = jsonify({'mode': mode, 'name': name})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
 @main.route('/validate_session', methods=['GET'])
 def validate_session():
     """Route to validate current session integrity"""
