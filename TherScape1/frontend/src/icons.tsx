@@ -1,0 +1,25 @@
+// Drawn for this project; see ASSETS.md
+import type { ReactNode } from 'react'
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  )
+}
+
+export const ChatIcon = () => (
+  <Icon><path d="M4 5h16v11H10l-5 4v-4H4z" /><path d="M8 9h8M8 12h5" /></Icon>
+)
+export const MoodIcon = () => (
+  <Icon><path d="M4 4v16h16" /><path d="M7 15l4-5 3 3 5-6" /></Icon>
+)
+export const CalmIcon = () => (
+  <Icon><path d="M12 3l5 7h-3l4 6H6l4-6H7z" /><path d="M12 16v5" /></Icon>
+)
+export const HelpIcon = () => (
+  <Icon><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3.5" />
+    <path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9" /></Icon>
+)

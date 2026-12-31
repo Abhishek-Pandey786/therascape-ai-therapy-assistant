@@ -17,5 +17,6 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    css: true, // theme.test.ts reads the stylesheet
   },
 })
