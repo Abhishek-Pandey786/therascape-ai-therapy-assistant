@@ -70,6 +70,20 @@ describe('this conversation', () => {
     expect(rows()[5]).toMatch(/31.*\d\d?:\d\d.*Happy/)
   })
 
+  it('spaces the levels evenly and calls the lowest "Angry, low"', async () => {
+    await open({ conversation: [noticed('Angry', 2, 1), noticed('Sad', 3, 2), noticed('Happy', 9, 3)] })
+
+    const chart = screen.getByRole('img')
+    const lines = [...chart.querySelectorAll('.chart__grid')].map((line) => Number(line.getAttribute('y1')))
+      .sort((a, b) => a - b)
+    const gaps = lines.slice(1).map((y, i) => Math.round(y - lines[i]))
+    expect(new Set(gaps).size).toBe(1)
+    expect(chart.textContent).toContain('Angry, low')
+    expect(chart.textContent).not.toContain('depressed')
+    // Each point sits on its level's line
+    for (const dot of chart.querySelectorAll('.chart__dot')) expect(lines).toContain(Number(dot.getAttribute('cy')))
+  })
+
   it('says the labels are guesses, and is friendly when there are none', async () => {
     await open()
 
@@ -103,7 +117,7 @@ describe('saved history', () => {
     expect(card('Latest mood').getByText('Anxious')).toBeDefined()
     expect(card('Latest mood').getByText(/From chat · 31/)).toBeDefined()
     expect(rows()).toEqual([expect.stringMatching(/29.*Sad, 3 out of 10/), expect.stringMatching(/30.*Happy, 8 out of 10/)])
-    expect(card("Today's goals").getByText('Practice 5 minutes of mindfulness')).toBeDefined()
+    expect(card('Suggestions you could try').getByText('Practice 5 minutes of mindfulness')).toBeDefined()
   })
 
   it('has friendly empty states', async () => {

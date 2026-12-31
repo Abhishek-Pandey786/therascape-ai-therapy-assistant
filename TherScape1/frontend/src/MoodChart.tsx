@@ -36,7 +36,10 @@ export function MoodChart({ name, points, ticks, columns, showValues = false }: 
   const first = left + LABEL_WIDTH / 2
   const step = points.length > 1 ? (width - first - LABEL_WIDTH / 2) / (points.length - 1) : 0
   const x = (i: number) => (points.length > 1 ? first + i * step : (left + width) / 2)
-  const y = (value: number) => TOP + ((10 - value) / 9) * (HEIGHT - TOP - BOTTOM)
+  // The ticks run from the bottom of the chart to the top
+  const low = Math.min(...ticks.map((tick) => tick.value))
+  const high = Math.max(...ticks.map((tick) => tick.value))
+  const y = (value: number) => TOP + ((high - value) / (high - low)) * (HEIGHT - TOP - BOTTOM)
   // Where the times would run into each other, label every other one, ending at the latest
   const every = step ? Math.ceil(LABEL_WIDTH / step) : 1
   const latest = points.at(-1)!

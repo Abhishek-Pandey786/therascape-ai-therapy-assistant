@@ -12,14 +12,13 @@ export const NO_CONVERSATION = 'No mood yet. Send a message in Chat and it will 
 export const NO_SAVED = 'Nothing saved yet. A chat message or a check-in will appear here.'
 export const NO_TREND = 'No check-ins yet. Your first one will start the chart.'
 
-/** Chat labels on the old chart's scale. */
-const CHAT_TICKS = [
-  { value: 9, label: 'Happy' },
-  { value: 6, label: 'Neutral' },
-  { value: 4, label: 'Anxious, stressed' },
-  { value: 3, label: 'Sad' },
-  { value: 2, label: 'Angry, depressed' },
-]
+// Chat labels as evenly spaced levels. Display only: Flask stores the old
+// chart's scores (2, 3, 4, 6 and 9), listed here lowest first
+const CHAT_SCORES = [2, 3, 4, 6, 9]
+const CHAT_TICKS = ['Angry, low', 'Sad', 'Anxious, stressed', 'Neutral', 'Happy']
+  .map((label, i) => ({ value: i + 1, label }))
+/** Neutral for a score that is not one of them, as Flask does. */
+const level = (score: number) => (CHAT_SCORES.indexOf(score) + 1 || CHAT_SCORES.indexOf(6) + 1)
 const INTENSITY_TICKS = [1, 5, 10].map((value) => ({ value, label: String(value) }))
 
 type Noticed = { emotion: string; score: number; date: string; at?: string }
@@ -105,7 +104,7 @@ function ThisConversation({ chat }: { chat: Chat }) {
         {latest ? (
           <MoodChart name="Moods in this conversation" ticks={CHAT_TICKS} columns={['When', 'Mood']}
             points={entries.map((entry) => ({
-              value: entry.score,
+              value: level(entry.score),
               axis: entry.at ? [clock(new Date(entry.at)), day(new Date(entry.at))] : ['Earlier'],
               when: noticedAt(entry),
               text: entry.emotion,
@@ -231,7 +230,7 @@ function SavedHistory({ onCrisis }: { onCrisis: (reply: string) => void }) {
       )}
       {history.data && (
         <section className="card">
-          <h3>Today's goals</h3>
+          <h3>Suggestions you could try</h3>
           {goals.error && <ErrorMessage message={goals.error} />}
           {goals.data && <ul>{goals.data.map((goal) => <li key={goal}>{goal}</li>)}</ul>}
         </section>
