@@ -5,6 +5,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
 from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
+from app.models.links import strip_links
 from app.models.mood_words import label_mood
 from groq import Groq
 
@@ -81,12 +82,10 @@ Guidelines:
 
 6. **Safety First** – Follow the safety rules at the end of these instructions.
 
-7. **Video Recommendations** - Only suggest videos when it naturally fits the conversation:
-   - Never recommend videos immediately at the start of conversations (initial greetings)
-   - Only suggest when user explicitly asks for help, tips, or coping strategies
-   - Only when user expresses emotional distress that could benefit from video support
-   - Frame video suggestions supportively: "Would you like me to share a helpful video that many people find calming?"
-   - Limit to maximum 1 video recommendation per conversation unless user asks for more
+7. **Links and videos** - You cannot send links or videos:
+   - Never write a web address, and never name or describe a specific video, channel or website
+   - Never offer to send, share or find a link or a video, even if asked; say you cannot
+   - The app itself may show video cards below your reply; you do not choose them, so do not announce them
 
 Example Response Structure:
 - Acknowledge their emotion: "I can hear that you're feeling..."
@@ -276,7 +275,8 @@ def get_chat_response(messages, user_name=None, session_id=None):
                for m in messages[-HISTORY_MESSAGES:]]
     
     try:
-        bot_response = _within_deadline(lambda: request_reply(prompt), REQUEST_TIMEOUT_SECONDS)
+        bot_response = strip_links(
+            _within_deadline(lambda: request_reply(prompt), REQUEST_TIMEOUT_SECONDS))
         if bot_response:
             return bot_response
         print("Empty reply from the model, using fallback")
