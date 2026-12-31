@@ -31,8 +31,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 class AuthTest extends IntegrationTest {
 
-    // Any protected path will do: 401 means refused, 404 means the token was accepted
-    private static final String PROTECTED = "/api/moods";
+    // An unmapped path: 401 means the token was refused, 404 means it was accepted
+    private static final String PROTECTED = "/api/no-such-thing";
     private static final String PASSWORD = "correct-horse-1";
 
     @Autowired
