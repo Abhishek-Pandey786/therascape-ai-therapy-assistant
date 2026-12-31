@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { Demo, Login, Register, Welcome } from './account'
 import { ErrorMessage, post } from './api'
@@ -42,7 +42,37 @@ function Account({ session, onLeave }: { session: Session | null; onLeave: () =>
   )
 }
 
+/** One floating bar with every screen, and a marker that slides to the open one. */
+function Dock() {
+  const { pathname } = useLocation()
+  const open = SCREENS.findIndex((screen) => screen.path === pathname)
+  return (
+    <nav className="dock" aria-label="Main">
+      {open >= 0 && (
+        <span className="dock__marker" aria-hidden="true" style={{ transform: `translateX(${open * 100}%)` }} />
+      )}
+      {SCREENS.map(({ path, label, Icon }) => (
+        <NavLink key={path} to={path}>
+          <Icon />
+          {label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
 export function App() {
+  const { pathname } = useLocation()
+  const page = useRef<HTMLElement>(null)
+
+  // The page scrolls inside its own area: start each screen at the top, with
+  // focus there so the arrow keys scroll it, unless a field has taken focus
+  useEffect(() => {
+    const area = page.current!
+    area.scrollTop = 0
+    if (document.activeElement === document.body) area.focus({ preventScroll: true })
+  }, [pathname])
+
   const [session, refresh] = useSession()
   const navigate = useNavigate()
   const [leaveError, setLeaveError] = useState('')
@@ -61,37 +91,30 @@ export function App() {
   return (
     <>
       <ForestBackground />
-      <div className={signedIn ? 'shell' : 'shell shell--bare'}>
+      <div className="shell">
         <header className="topbar">
           <strong>TheraScape</strong>
           <Account session={session} onLeave={leave} />
         </header>
         {/* The whole app is a demo, so this shows on every screen for everyone */}
         <p className="notice" role="note">{DEMO_NOTICE}</p>
-        <main className="page">
-          {leaveError && <ErrorMessage message={leaveError} />}
-          <Routes>
-            <Route index element={session && <Navigate to={session.mode === 'none' ? '/welcome' : '/chat'} replace />} />
-            <Route path="/welcome" element={<Welcome />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/login" element={<Login onSessionChange={refresh} />} />
-            <Route path="/demo" element={<Demo onSessionChange={refresh} />} />
-            {SCREENS.map(({ path, Page }) => (
-              <Route key={path} path={path} element={<Page signedOut={session?.mode === 'none'} />} />
-            ))}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+        <main className="scroll" ref={page} tabIndex={-1}>
+          <div className="page">
+            {leaveError && <ErrorMessage message={leaveError} />}
+            <Routes>
+              <Route index element={session && <Navigate to={session.mode === 'none' ? '/welcome' : '/chat'} replace />} />
+              <Route path="/welcome" element={<Welcome />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/login" element={<Login onSessionChange={refresh} />} />
+              <Route path="/demo" element={<Demo onSessionChange={refresh} />} />
+              {SCREENS.map(({ path, Page }) => (
+                <Route key={path} path={path} element={<Page signedOut={session?.mode === 'none'} />} />
+              ))}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </div>
         </main>
-        {signedIn && (
-          <nav className="nav" aria-label="Main">
-            {SCREENS.map(({ path, label, Icon }) => (
-              <NavLink key={path} to={path}>
-                <Icon />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-        )}
+        {signedIn && <Dock />}
       </div>
     </>
   )

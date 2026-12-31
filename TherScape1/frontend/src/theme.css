@@ -13,8 +13,7 @@
 
   --radius: 18px;
   --shadow: 0 12px 32px rgb(6 20 15 / 28%);
-  --rail: 7.5rem;
-  --bar: 4.5rem;
+  --bar: 3.4rem;
 
   font-family: 'Nunito Variable', system-ui, sans-serif;
   line-height: 1.55;
@@ -23,9 +22,6 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: 4.5rem; }
-/* A control scrolled into view by the keyboard must not end up behind the bottom bar */
-html { scroll-padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom) + 0.5rem); }
 body { margin: 0; min-height: 100dvh; }
 h1 { margin: 0 0 0.5rem; font-size: 1.6rem; line-height: 1.2; }
 a { color: var(--moss); font-weight: 700; }
@@ -57,8 +53,11 @@ a { color: var(--moss); font-weight: 700; }
 @keyframes float { from { transform: translate(0, 0); opacity: 0.2; } to { transform: translate(24px, -46px); opacity: 1; } }
 
 /* Layout: phone first */
-.shell { min-height: 100dvh; padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom)); }
-.topbar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+.shell { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr);
+  height: 100dvh; }
+.scroll { overflow-y: auto; scroll-padding: 0.5rem; }
+.scroll:focus { outline: none; }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
   padding: 0.75rem 1rem; background: var(--pine); color: var(--mist); }
 .topbar strong { font-size: 1.15rem; }
 .topbar__who { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem;
@@ -68,7 +67,6 @@ a { color: var(--moss); font-weight: 700; }
   font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
 .topbar__who .help-button { gap: 0.35rem; border-color: var(--amber); background: var(--amber); color: var(--pine); }
 .help-button svg { width: 1.2rem; height: 1.2rem; }
-.shell--bare { padding: 0; }
 .notice { margin: 0; padding: 0.3rem 1rem; background: var(--banner); color: var(--mist);
   border-bottom: 1px solid var(--fern); font-size: 0.8rem; font-weight: 600; text-align: center; }
 .page { max-width: 44rem; margin: 0 auto; padding: 1rem; }
@@ -113,19 +111,27 @@ legend { padding: 0; font-weight: 700; }
 .fallback { max-width: 44rem; margin: 0 auto; padding: 1rem; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
-.nav { position: fixed; inset: auto 0 0 0; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr);
-  padding-bottom: env(safe-area-inset-bottom); background: var(--pine); }
-.nav a { display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 0.2rem; min-height: var(--bar); color: var(--mist); font-size: 0.8rem; text-decoration: none; }
-.nav a.active { color: var(--amber); }
-.nav svg { width: 1.6rem; height: 1.6rem; }
+/* The dock has its own row under the scrolling page, so it cannot cover anything */
+.dock { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); justify-self: center;
+  width: min(28rem, 100% - 1.5rem); margin: 0.4rem 0 calc(0.6rem + env(safe-area-inset-bottom)); padding: 0.3rem;
+  border: 1px solid var(--moss); border-radius: 999px; background: var(--pine); box-shadow: var(--shadow); }
+.dock__marker { position: absolute; top: 0.3rem; bottom: 0.3rem; left: 0.3rem; width: calc((100% - 0.6rem) / 4);
+  border-radius: 999px; background: var(--amber); transition: transform 0.35s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.dock a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.1rem; min-height: var(--bar); border-radius: 999px; color: var(--mist); font-size: 0.75rem;
+  white-space: nowrap; text-decoration: none; }
+.dock a.active { color: var(--pine); transition: color 0.25s; }
+.dock svg { width: 1.45rem; height: 1.45rem; }
 
 @media (min-width: 800px) {
-  html { scroll-padding-bottom: 0; }
-  .shell { padding: 0 0 0 var(--rail); }
-  .nav { inset: 0 auto 0 0; width: var(--rail); grid-template-columns: 1fr; align-content: center; }
   .page { padding: 2rem; }
   .forest__moon { right: 9%; top: 20%; width: 5rem; height: 5rem; }
+}
+
+/* Very short windows (a phone on its side, high zoom): scroll the whole page instead */
+@media (max-height: 420px) {
+  .shell { height: auto; min-height: 100dvh; }
+  .scroll { overflow: visible; }
 }
 
 @media (prefers-reduced-motion: reduce) {
