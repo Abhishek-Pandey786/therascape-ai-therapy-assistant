@@ -1,11 +1,14 @@
 // The conversation, kept outside the chat screen so that looking at Help and
 // coming back loses nothing. It follows app/static/js/main.js. Which messages
 // are a crisis is decided by Flask; nothing here reads what a message says.
+import type { Video } from './videos'
+
 export type Item = {
   id: number
-  kind: 'user' | 'bot' | 'crisis' | 'error' | 'note'
+  kind: 'user' | 'bot' | 'crisis' | 'error'
   text: string
   time: string
+  videos?: Video[] // only on a live reply Flask attached them to; history has none
 }
 export type Mood = { emotion: string; time: string }
 
@@ -24,8 +27,6 @@ export const NOT_PROCESSED =
   "I apologize, but I'm having trouble processing your message right now. Please try again in a moment."
 export const NOT_REACHED = "I apologize, but I'm experiencing technical difficulties. Please try again later."
 export const NOT_CLEARED = 'Your previous conversation could not be cleared.'
-export const VIDEOS_NOTE =
-  'This reply came with video suggestions. Videos are not in the new chat yet; ask again in the current chat to see them.'
 export const CHECK_INS = [
   'Just checking in—how are you feeling right now? Would you like to take a short break or continue?',
   "Remember, it's okay to pause and take a breath. How are you doing so far?",
@@ -75,7 +76,8 @@ export function createChat(mode: 'demo' | 'user', name: string) {
     listeners.forEach((listener) => listener())
   }
   const item = (kind: Item['kind'], text: string): Item => ({ id: nextId++, kind, text, time: clock() })
-  const add = (kind: Item['kind'], text: string) => set({ items: [...state.items, item(kind, text)] })
+  const add = (kind: Item['kind'], text: string, videos?: Video[]) =>
+    set({ items: [...state.items, { ...item(kind, text), ...(videos?.length ? { videos } : {}) }] })
 
   const greet = () => set({ items: [item('bot', greeting(mode, name)), ...state.items] })
 
@@ -167,8 +169,7 @@ export function createChat(mode: 'demo' | 'user', name: string) {
           add('crisis', data.response)
           set({ mood: '-' })
         } else if (data.success) {
-          add('bot', data.response)
-          if (data.videos?.length) add('note', VIDEOS_NOTE)
+          add('bot', data.response, data.videos)
           if (sent % 6 === 0) add('bot', CHECK_INS[Math.floor(Math.random() * CHECK_INS.length)])
           set(data.emotion
             ? { mood: data.emotion, moods: [{ emotion: data.emotion, time: clock() }, ...state.moods].slice(0, 5) }

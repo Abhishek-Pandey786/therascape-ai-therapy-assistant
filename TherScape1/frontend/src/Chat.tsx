@@ -5,6 +5,7 @@ import type { Chat, Item } from './chatStore'
 import { Companion } from './Companion'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SendIcon } from './icons'
+import { VideoCards, VideoPlayer, type Video } from './videos'
 
 /** The treatment notice, short enough to stay on screen under the chat. */
 export const CHAT_DISCLAIMER =
@@ -35,10 +36,9 @@ function CrisisBlock({ text }: { text: string }) {
 }
 
 // Text is always put in as text, so nothing in a reply becomes HTML or a link
-function Message({ item }: { item: Item }) {
+function Message({ item, onPlay }: { item: Item; onPlay: (video: Video) => void }) {
   if (item.kind === 'crisis') return <CrisisBlock text={item.text} />
   if (item.kind === 'error') return <ErrorMessage message={item.text} />
-  if (item.kind === 'note') return <div className="message message--note"><p>{item.text}</p></div>
   const bubble = (
     <div className={`message message--${item.kind}`}>
       <p>
@@ -50,9 +50,12 @@ function Message({ item }: { item: Item }) {
   )
   if (item.kind === 'user') return bubble
   return (
-    <div className="reply">
+    <div className={item.videos ? 'reply reply--videos' : 'reply'}>
       <Companion />
-      {bubble}
+      <div className="reply__body">
+        {bubble}
+        {item.videos && <VideoCards videos={item.videos} label="Videos with this reply" onPlay={onPlay} />}
+      </div>
     </div>
   )
 }
@@ -89,6 +92,12 @@ function useScroll(items: Item[], waiting: number) {
       const block = crisisLast ? [...list.querySelectorAll<HTMLElement>('.crisis')].at(-1) : undefined
       if (!block) {
         list.scrollTop = list.scrollHeight
+        // Video cards can push their reply out of view: stop at its first line
+        const reply = items.at(-1)?.videos && [...list.querySelectorAll('.reply--videos')].at(-1)
+        if (reply) {
+          const hidden = list.getBoundingClientRect().top + fade() - reply.getBoundingClientRect().top
+          if (hidden > 0) list.scrollTop -= hidden
+        }
         return
       }
       // Too tall for the space: what is above the messages steps aside
@@ -118,10 +127,20 @@ export function ChatScreen({ chat }: { chat: Chat }) {
   const { items, waiting, status, mood, moods, asking } = useSyncExternalStore(chat.subscribe, chat.get)
   const [draft, setDraft] = useState('')
   const log = useScroll(items, waiting)
+  const [playing, setPlaying] = useState<Video | null>(null)
+  const recommended = items.findLast((item) => item.videos)?.videos?.slice(0, 3)
 
   useEffect(() => {
     chat.open()
   }, [chat])
+
+  // A crisis reply must not arrive hidden behind the player or an open menu
+  const crisisLast = items.at(-1)?.kind === 'crisis'
+  useEffect(() => {
+    if (!crisisLast) return
+    setPlaying(null)
+    log.current!.parentElement!.querySelectorAll('details').forEach((menu) => { menu.open = false })
+  }, [crisisLast, items, log])
 
   function send(event: FormEvent) {
     event.preventDefault()
@@ -138,7 +157,7 @@ export function ChatScreen({ chat }: { chat: Chat }) {
       <div className="chat__head">
         <p className="chat__status" role="status">{status}</p>
         <SessionTimer since={chat.startedAt()} />
-        <details className="chat__mood">
+        <details className="chat__mood" name="chat-head">
           <summary>Mood (keyword-based): <strong>{MOOD_EMOJI[mood]} {mood}</strong></summary>
           <div className="chat__moods">
             <h2>Recent Mood Pattern</h2>
@@ -151,12 +170,21 @@ export function ChatScreen({ chat }: { chat: Chat }) {
             )}
           </div>
         </details>
-        {/* Until the new chat has videos and voice */}
-        <a className="chat__old" href="/chat" aria-label="Videos and voice: current chat">Videos, voice ↗</a>
+        {recommended && (
+          <details className="chat__videos" name="chat-head">
+            <summary>Videos ({recommended.length})</summary>
+            <div className="chat__moods">
+              <h2>Recommended Videos</h2>
+              <VideoCards videos={recommended} label="Recommended videos" onPlay={setPlaying} />
+            </div>
+          </details>
+        )}
+        {/* Until the new chat has voice */}
+        <a className="chat__old" href="/chat" aria-label="Voice: current chat">Voice ↗</a>
       </div>
 
       <div className="chat__log" ref={log} role="log" aria-label="Conversation" tabIndex={0}>
-        {items.map((item) => <Message key={item.id} item={item} />)}
+        {items.map((item) => <Message key={item.id} item={item} onPlay={setPlaying} />)}
         {waiting > 0 && (
           <div className="typing" aria-label="TheraScape is typing" role="img">
             <span /><span /><span />
@@ -174,6 +202,8 @@ export function ChatScreen({ chat }: { chat: Chat }) {
       </form>
 
       <p className="chat__disclaimer">{CHAT_DISCLAIMER}</p>
+
+      {playing && <VideoPlayer video={playing} onClose={() => setPlaying(null)} />}
 
       {asking && (
         <ConfirmDialog title="Welcome back!" safeIsMain cancel="Continue Chat" confirm="Start Fresh"

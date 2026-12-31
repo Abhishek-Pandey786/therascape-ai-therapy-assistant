@@ -7,7 +7,7 @@ import { HELPLINE_NOTE } from './api'
 import { App } from './App'
 import { CHAT_DISCLAIMER } from './Chat'
 import {
-  BUSY_STATUS, CHECK_INS, greeting, NOT_CLEARED, NOT_PROCESSED, NOT_REACHED, READY_STATUS, VIDEOS_NOTE,
+  BUSY_STATUS, CHECK_INS, greeting, NOT_CLEARED, NOT_PROCESSED, NOT_REACHED, READY_STATUS,
 } from './chatStore'
 import type { Session } from './session'
 
@@ -144,13 +144,98 @@ describe('the mood after a reload', () => {
   })
 })
 
-it('says where to see videos, until the new chat shows them', async () => {
-  await open({ reply: () => ({ success: true, response: 'below', videos: [{ id: 'abc' }] }) })
+const video = (id: string, title: string) => ({
+  id, title, description: `About ${title}`, duration: 6, primaryMoodCategory: 'anxious',
+  therapyTechnique: 'breathing_exercises', thumbnailUrl: `https://img.youtube.com/vi/${id}/maxresdefault.jpg`,
+})
+const BREATHING = video('YRPh_GaiL8s', 'Breathing exercise')
+const MUSCLES = video('9GURt2pvdAg', 'Muscle relaxation')
 
-  await send('send me a video')
+describe('videos', () => {
+  /** A message containing "video" gets cards, one containing "crisis" a crisis reply that also carries them. */
+  const reply = (m: string) => ({
+    success: true,
+    crisis: m.includes('crisis'),
+    response: m.includes('crisis') ? 'helplines' : 'ok',
+    videos: m === 'video' ? [BREATHING, MUSCLES] : m.includes('crisis') ? [BREATHING] : [],
+  })
+  const cards = () => within(log()).queryAllByRole('list', { name: 'Videos with this reply' })
+  const play = () => fireEvent.click(within(cards()[0]).getByRole('button', { name: /Breathing exercise/ }))
+  const player = () => screen.queryByRole('dialog', { name: 'Breathing exercise' })
 
-  expect(messages().slice(-2)).toEqual(['below', VIDEOS_NOTE])
-  expect(screen.getByRole('link', { name: 'Videos and voice: current chat' }).getAttribute('href')).toBe('/chat')
+  it('shows cards only on the replies Flask attached them to', async () => {
+    await open({ reply })
+
+    await send('hello')
+    expect(cards()).toHaveLength(0)
+    expect(document.querySelector('.chat__videos')).toBeNull()
+    await send('video')
+
+    expect(cards()).toHaveLength(1)
+    const [first] = within(cards()[0]).getAllByRole('button')
+    expect(first.textContent).toContain('6 min · Breathing Exercises')
+    expect(first.querySelector('img')!.getAttribute('src')).toBe(BREATHING.thumbnailUrl)
+    expect(first.closest('.reply')!.querySelector('.message p')!.textContent).toContain('ok')
+  })
+
+  it('never shows them with a crisis reply', async () => {
+    await open({ reply })
+
+    await send('crisis')
+
+    expect(cards()).toHaveLength(0)
+    expect(document.querySelector('.video-card')).toBeNull()
+  })
+
+  it('keeps the latest ones in a list in the header', async () => {
+    await open({ reply })
+    await send('video')
+    await send('hello')
+
+    const list = screen.getByRole('list', { name: 'Recommended videos', hidden: true })
+
+    expect(list.querySelectorAll('button')).toHaveLength(2)
+    expect(document.querySelector('.chat__videos summary')!.textContent).toBe('Videos (2)')
+  })
+
+  it('does not restore cards, as the old chat did not', async () => {
+    await open({ saved: [{ sender: 'user', content: 'video' }, { sender: 'bot', content: 'ok' }] })
+
+    expect(document.querySelector('.video-card')).toBeNull()
+  })
+
+  it.each(['Close', 'Escape', 'a click outside'])('plays in a dialog that %s closes, stopping the video', async (way) => {
+    await open({ reply })
+    await send('video')
+    expect(document.querySelector('iframe')).toBeNull()
+
+    play()
+    const dialog = player()!
+    expect(dialog.querySelector('iframe')!.getAttribute('src'))
+      .toBe('https://www.youtube.com/embed/YRPh_GaiL8s?rel=0&modestbranding=1')
+    if (way === 'Close') fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    else if (way === 'Escape') fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    else fireEvent.click(dialog)
+
+    expect(player()).toBeNull()
+    expect(document.querySelector('iframe')).toBeNull()
+  })
+
+  it('closes the player and header menus when a crisis reply arrives', async () => {
+    await open({ reply })
+    await send('video')
+    type('crisis')
+    const menus = [...document.querySelectorAll<HTMLDetailsElement>('.chat__head details')]
+    menus[0].open = true
+    play()
+    expect(player()).not.toBeNull()
+
+    await wait(2500)
+
+    expect(player()).toBeNull()
+    expect(menus.map((menu) => menu.open)).toEqual([false, false])
+    expect(within(log()).getByRole('alert')).toBeTruthy()
+  })
 })
 
 describe('crisis reply', () => {
