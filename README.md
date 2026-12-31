@@ -135,8 +135,8 @@ TherScape1/
 
 ## Known limitations
 
-- Mood labels are rough. The keyword rules match parts of words, so many messages are wrongly labelled neutral.
-- Crisis detection is a keyword list in English. It will miss things.
+- Mood labels are rough. They come from a short list of words and phrases with only simple negation, so many messages are labelled wrongly or neutral.
+- Crisis detection is basic keyword matching in English and is not a reliable safety system. It will miss things and can raise false alarms. Do not rely on it to keep anyone safe.
 - Recent chat messages are kept in the browser's session cookie, which is signed but not encrypted, and has a size limit.
 - Logging out does not revoke the token; it expires on its own.
 - The login limit is held in memory, can be used to lock someone else out, and does not cover one password tried on many emails.
