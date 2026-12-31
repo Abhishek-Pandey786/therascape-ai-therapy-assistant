@@ -1,199 +1,147 @@
-# TheraScape: AI-Powered Therapy Assistant
+# TheraScape
 
-![TheraScape Architecture](https://img.shields.io/badge/Architecture-Microservices-blue) ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white) ![Flask](https://img.shields.io/badge/Flask-3.1.1-lightgrey?logo=flask) ![Java](https://img.shields.io/badge/Java-17-orange?logo=java) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5.3-brightgreen?logo=spring) ![MongoDB](https://img.shields.io/badge/MongoDB-Latest-green?logo=mongodb) ![Groq AI](https://img.shields.io/badge/AI-Groq-blue)
+A demo mental health chat assistant: a Flask web app, a small Spring Boot backend for accounts and mood history, and MongoDB.
 
-## Project Overview
-
-TheraScape is a microservice-based AI therapy assistant designed to provide emotional support, mood tracking, and personalized therapeutic video recommendations. It serves individuals seeking on-demand mental health tools and crisis management strategies. The system uses a Groq-hosted LLM for dynamic, context-aware conversational therapy and a robust Java Spring Boot backend for secure data persistence, user management, and algorithmic video curation. The platform processes emotional signals in real-time to adjust therapeutic techniques, achieving a personalized mental health care experience.
-
-## Architecture Diagram
+**This is a demo, not a medical service.** Use made-up messages, not personal information. In an emergency in India call 112, or Tele-MANAS on 14416 or 1-800-891-4416.
 
 ```mermaid
-graph TD
-    A[User / Web Browser] -->|HTTP / REST| B[Flask Frontend Gateway]
-    B -->|Generative AI API| C[Groq LLM]
-    B -->|REST API & JWT| D[Java Spring Boot Backend]
-    D -->|Spring Data MongoDB| E[(MongoDB Database)]
-    
-    subgraph Frontend Services
-        B
-    end
-    
-    subgraph AI Layer
-        C
-    end
-    
-    subgraph Backend Services
-        D
-        F[Auth Service]
-        G[Mood Tracking Service]
-        H[Video Recommendation Service]
-        D --- F
-        D --- G
-        D --- H
-    end
+graph LR
+    Browser --> Flask[Flask app :5000]
+    Flask -->|chat| Groq[Groq API]
+    Flask -->|JWT| API[Spring Boot :8080]
+    API --> Mongo[(MongoDB in Docker)]
 ```
 
-## Key Features
+The browser only talks to Flask.
 
-* **Context-Aware AI Chatbot** — Conversational agent powered by a Groq-hosted model that maintains session history to provide dynamic emotional support.
-* **Real-Time Mood Analysis** — Evaluates user inputs for emotional context, categorizing them into predefined mood states and extracting intensity scores to guide responses.
-* **Algorithmic Video Recommendations** — Curates therapeutic video content (e.g., mindfulness, breathing exercises) based on the user's current emotional state, historical preferences, and crisis risk.
-* **Secure User Authentication** — JWT-based authentication system managed by Spring Security, ensuring private conversations and secure storage of mood history.
-* **Crisis Management Protocols** — Automatically detects high-risk language (crisis risk) and routes users to appropriate safe content and emergency strategies.
+## What it does
 
-## Tech Stack
+- Chat with a Groq-hosted model, with a built-in reply when the model is unavailable
+- Keyword crisis detection (English only) that shows helpline numbers before any AI call
+- Keyword-based mood labels
+- A short, fixed list of suggested videos
+- Accounts, and a mood history that only its owner can read
+- A demo mode that saves nothing
 
-| Layer | Technologies |
-|-------|--------------|
-| **Frontend Gateway** | Python 3, Flask 3.1.1, HTML/CSS/JS, Jinja2 |
-| **Backend Services** | Java 17, Spring Boot 3.5.3, Spring Security, JWT |
-| **Database** | MongoDB (Spring Data MongoDB) |
-| **AI / ML** | Groq API (openai/gpt-oss-120b) |
-| **Build & Tooling** | Maven, dotenv, CORS |
+## Run it on Windows
 
-## Project Structure
+You need Python 3.12, [Temurin Java 25](https://adoptium.net/), Docker Desktop (running) and a [Groq API key](https://console.groq.com/keys).
+
+### 1. Create the two `.env` files (once)
+
+```powershell
+Copy-Item .env.example .env                        # database and token secrets
+Copy-Item TherScape1\.env.example TherScape1\.env  # web app settings
+```
+
+Fill in:
+
+| File | Name | Value |
+|---|---|---|
+| `.env` | `MONGO_PASSWORD` | letters and digits only |
+| `.env` | `JWT_SECRET` | at least 32 letters and digits |
+| `TherScape1\.env` | `SECRET_KEY` | another long random value |
+| `TherScape1\.env` | `GROQ_API_KEY` | your Groq key |
+
+This prints a random value you can paste in:
+
+```powershell
+-join ((1..48) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
+```
+
+MongoDB keeps the user and password from its first start. To change them later, run `docker compose down -v`, which **deletes the stored data**.
+
+### 2. Database
+
+```powershell
+docker compose up -d --wait
+```
+
+### 3. Backend (new terminal)
+
+```powershell
+$env:JAVA_HOME = (Get-ChildItem "C:\Program Files\Eclipse Adoptium\jdk-25*" | Select-Object -Last 1).FullName
+cd therascape-backend
+.\mvnw.cmd spring-boot:run
+```
+
+It reads `..\.env`, so start it from this folder.
+
+### 4. Web app (another terminal)
+
+```powershell
+cd TherScape1
+python -m venv venv          # first time only
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python run.py
+```
+
+Open <http://127.0.0.1:5000>. The mood dashboard for a logged-in user is at <http://127.0.0.1:5000/dashboard>.
+
+To stop: press Ctrl+C in both terminals, then `docker compose down` (your data is kept).
+
+## Tests
+
+```powershell
+# Web app: offline, no Groq calls and no backend needed
+cd TherScape1
+pip install -r requirements-dev.txt
+python -m pytest
+
+# Backend: needs Docker running and JAVA_HOME set as above
+cd therascape-backend
+.\mvnw.cmd test
+```
+
+## Backend API
+
+| Method and path | Body or query | Result |
+|---|---|---|
+| `POST /api/auth/register` | `email`, `password` (8 to 72), `fullName` | 201, or 409 if the email is taken |
+| `POST /api/auth/login` | `email`, `password` | token and user; 401, or 429 after too many failures |
+| `POST /api/moods` (token) | `mood`, `source` (`chat` or `check_in`), optional `intensity` 1 to 10 | 201 |
+| `GET /api/moods?limit=30` (token) | `limit` 1 to 100 | your entries, newest first |
+
+## Stored data
+
+| Collection | Fields |
+|---|---|
+| `users` | email (unique), password hash (BCrypt), full name, created time |
+| `mood_entries` | user id, mood, intensity, source, created time |
+
+No message text is stored in the database. Demo sessions and crisis messages create no mood entry.
+
+## Security
+
+- Passwords are hashed with BCrypt. Tokens are HS256 JWTs that expire after 8 hours.
+- The backend takes the user id from the token only, so one user cannot name another.
+- Five failed logins for an email in 15 minutes return 429.
+- The backend and database listen on `127.0.0.1` only, and no website may call the backend from a browser.
+- Neither app starts usefully without its secrets: the backend requires `JWT_SECRET`, Flask requires `SECRET_KEY`.
+
+## Project layout
 
 ```text
-TherapyBot/
-├── TherScape1/                    # Python Flask Frontend Gateway
-│   ├── app/
-│   │   ├── models/                # LLM & Mood Analysis logic
-│   │   ├── services/              # API Clients for Java Backend
-│   │   ├── static/                # CSS, JS assets
-│   │   ├── templates/             # HTML Jinja2 templates
-│   │   └── routes.py              # Flask API Endpoints
-│   ├── config.py                  # Environment & Feature flags
-│   ├── run.py                     # Flask application entry point
-│   └── requirements.txt           # Python dependencies
-├── therascape-backend/            # Java Spring Boot Backend
-│   ├── src/main/java/tech/sumithmeena/therascapebackend/
-│   │   ├── controller/            # REST API Controllers (Auth, Mood, Video)
-│   │   ├── model/                 # MongoDB Document Entities
-│   │   ├── repository/            # Spring Data Repositories
-│   │   ├── security/              # JWT & Spring Security configs
-│   │   └── service/               # Business logic layer
-│   └── pom.xml                    # Maven configuration
-└── README.md                      # Global Documentation
+compose.yaml            MongoDB for local use
+therascape-backend/     Spring Boot: auth/, mood/, user/, config/
+TherScape1/
+  app/routes.py         Web routes
+  app/models/           Chat, crisis check, mood keywords, video list
+  app/services/         Calls to the backend
+  tests/                Web app tests
 ```
 
-## API Reference
+## Known limitations
 
-### Flask Gateway (Frontend -> User)
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/chat` | Sends user message, triggers AI response & mood analysis | Yes/Demo |
-| POST | `/api/login` | Proxies login to Java backend, establishes Flask session | No |
-| POST | `/api/register` | Proxies registration to Java backend | No |
-| GET | `/api/scene-recommendations/<mood>` | Fetches recommended therapeutic scenes | No |
-| POST | `/api/mood-analysis` | Performs explicit mood analysis and returns intensity | No |
-| POST | `/clear_conversation` | Wipes current chat session state | Yes |
-
-### Java Backend (Flask -> Backend)
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/api/auth/login` | Authenticates user and returns JWT | No |
-| POST | `/api/auth/register` | Creates a new user record | No |
-| POST | `/api/mood/analyze` | Stores new mood entry | Yes |
-| GET | `/api/enhanced-videos/personalized/{username}` | Fetches user-specific curated videos | Yes |
-| GET | `/api/enhanced-videos/quick-help/{moodCategory}`| Fetches immediate relief videos based on mood | No |
-| POST | `/api/enhanced-videos/interaction` | Logs user engagement with a specific video | Yes |
-
-## Database Schema (MongoDB)
-
-### `users` Collection
-| Column | Type | Attributes |
-|--------|------|------------|
-| `id` | String | `@Id` |
-| `username` | String | `@Indexed(unique = true)` |
-| `email` | String | `@Indexed(unique = true)` |
-| `password` | String | Hashed |
-| `active` | Boolean | Default: true |
-
-### `mood_entries` Collection
-| Column | Type | Description |
-|--------|------|-------------|
-| `id` | String | `@Id` |
-| `user` | DBRef | Reference to `users` collection |
-| `primaryMood` | String | Categorized mood (e.g., anxious, stressed) |
-| `intensity` | Integer | Scale of 1-10 |
-| `crisisRisk` | Boolean | Flags potential mental health crises |
-| `timestamp` | Date | Time of entry creation |
-
-### `enhanced_videos` Collection
-| Column | Type | Description |
-|--------|------|-------------|
-| `id` | String | `@Id` |
-| `videoUrl` | String | Source URL of the therapeutic video |
-| `primaryMoodCategory` | String | Target emotion (e.g., sad, angry) |
-| `therapyTechnique` | String | e.g., mindfulness, breathing_exercises |
-| `crisisSafe` | Boolean | Safe for users in high-distress states |
-
-## Environment Variables
-
-### Python Gateway (`TherScape1/.env`)
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `GROQ_API_KEY` | Groq API key for AI replies | `gsk_...` |
-| `GROQ_MODEL` | Groq model to use (optional) | `openai/gpt-oss-120b` |
-| `SECRET_KEY` | Flask session encryption key | `super-secret-key` |
-| `JAVA_BACKEND_URL` | Base URL for Spring Boot backend | `http://localhost:8080` |
-| `ENABLE_JAVA_BACKEND` | Feature flag to proxy to backend | `true` |
-
-### Java Backend (`therascape-backend/src/main/resources/application.properties` or `.env`)
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `SPRING_DATA_MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017/therascape` |
-| `JWT_SECRET` | Secret key for token generation | `base64-encoded-secret` |
-
-## Getting Started
-
-### Prerequisites
-- Python 3.11+
-- Java 17
-- Maven
-- MongoDB (running locally on port 27017)
-
-### Installation & Running Locally
-
-1. **Start MongoDB**
-   Ensure your local MongoDB instance is running.
-
-2. **Run Java Backend**
-   ```bash
-   cd therascape-backend
-   ./mvnw spring-boot:run
-   ```
-   *The backend will start on `http://localhost:8080`.*
-
-3. **Run Python Gateway**
-   ```bash
-   cd TherScape1
-   python -m venv venv
-   source venv/bin/activate  # Or `venv\Scripts\activate` on Windows
-   pip install -r requirements.txt
-   
-   # Set up your .env file
-   cp .env.example .env
-   # Add your GROQ_API_KEY to .env
-   
-   python run.py
-   ```
-   *The frontend will start on `http://localhost:5000`.*
-
-## Known Limitations
-
-- Real-time interaction latency is dependent on the external Groq API response times.
-- The `mood_scene_mapper` currently relies on predefined heuristic rules and static embeddings rather than a dynamically trained sequence classification model.
-- No rate limiting is currently implemented on the Flask public endpoints.
-- MongoDB deployment assumes a local instance and lacks a formal migration or seeding script for the `enhanced_videos` collection in fresh environments.
-
-## Future Improvements
-
-- Implement Redis caching for frequently accessed video recommendations to reduce backend load.
-- Deploy services using Docker Compose for unified environment orchestration.
-- Add comprehensive pytest coverage for Flask routes and JUnit/Mockito tests for Spring Boot services.
-- Transition mood classification to a fine-tuned HuggingFace transformer model for more nuanced emotional context extraction.
+- Mood labels are rough. The keyword rules match parts of words, so many messages are wrongly labelled neutral.
+- Crisis detection is a keyword list in English. It will miss things.
+- Recent chat messages are kept in the browser's session cookie, which is signed but not encrypted, and has a size limit.
+- Logging out does not revoke the token; it expires on its own.
+- The login limit is held in memory, can be used to lock someone else out, and does not cover one password tried on many emails.
+- Registration reveals whether an email already has an account. Emails are not verified.
+- Setup is for local development only: no HTTPS and no deployment configuration.
 
 ## Author
+
 [Abhishek Pandey](https://github.com/Abhishek-Pandey786)
