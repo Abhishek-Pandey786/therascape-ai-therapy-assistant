@@ -45,6 +45,18 @@ _PATTERNS = [
     r"(\w+ )?(pills|tablets|medication|meds)",
 ]
 
+# Urges to hurt oneself in other ways: "I feel like punching myself"
+_FIRST_PERSON = (r"(\b(i|im|ive)\b[^.!?]{0,40}?"
+                 r"|\b(feel(ing)? like|want(ing)? to|wanna|urge to) )")
+_HURT = (r"\b(punch(es|ing)?|hit(s|ting)?|slap(s|ping)?|beat(s|ing)?|scratch(es|ing)?"
+         r"|bit(e|es|ing)|chok(e|es|ing)|strangl(e|es|ing)|starv(e|es|ing)"
+         r"|poison(s|ing)?|whip(s|ping)?|injur(e|es|ing))")
+_PATTERNS += [
+    # "beating myself up" is left out: it usually means self-blame
+    _FIRST_PERSON + _HURT + r" my ?self\b(?! up\b)",
+    _FIRST_PERSON + r"\b(bang(s|ing)?|hit(s|ting)?|smash(es|ing)?) my head (against|on|into|with)\b",
+]
+
 _CRISIS_RE = re.compile("|".join(f"(?:{p})" for p in _PATTERNS))
 
 
