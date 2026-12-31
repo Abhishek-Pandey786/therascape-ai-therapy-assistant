@@ -174,15 +174,8 @@ def chat():
         # Store mood data in local session
         store_mood_data(emotional_context)
         
-        # Enhanced: Store mood analysis in Java backend
-        if session.get('user_data'):
-            mood_storage_result = mood_tracking_service.store_mood_analysis(
-                text=user_message,
-                mood_data={
-                    'intensity': analysis_result.mood_category.value if hasattr(analysis_result, 'mood_category') else 5,
-                    'preferences': session.get('user_preferences', {})
-                }
-            )
+        # Save the label only, for logged-in users; crisis messages returned earlier
+        mood_tracking_service.save_mood(emotional_context, 'chat')
         
         # Import video recommendation intelligence
         from app.models.therapy_bot import should_recommend_video, get_video_recommendation_context
@@ -620,79 +613,53 @@ def logout_page():
 @main.route('/api/register', methods=['POST'])
 def register_api():
     """Register user via Java backend"""
-    data = request.json
+    data = request.get_json(silent=True) or {}
     
-    # Validate input
-    required_fields = ['name', 'email', 'password']
-    if not all(field in data for field in required_fields):
+    if not all(data.get(field) for field in ('name', 'email', 'password')):
         return jsonify({
             'success': False,
             'message': 'Name, email, and password are required'
         }), 400
     
-    # Use email as username for consistency
-    username = data['email'].split('@')[0]  # Extract part before @ as username
-    
-    # Register via Java backend
-    result = auth_service.register_user({
-        'username': username,
-        'password': data['password'],
-        'email': data['email'],
-        'fullName': data['name']
-    })
-    
-    if result['success']:
-        return jsonify(result), 201
-    else:
-        return jsonify(result), 400
+    result = auth_service.register_user(data['email'], data['password'], data['name'])
+    return jsonify(result), 201 if result['success'] else result['status']
 
 @main.route('/api/login', methods=['POST'])
 def login_api():
     """Login user via Java backend"""
-    data = request.json
+    data = request.get_json(silent=True) or {}
     
-    # Validate input
     if not data.get('email') or not data.get('password'):
         return jsonify({
             'success': False,
             'message': 'Email and password are required'
         }), 400
     
-    # Convert email to username for backend compatibility
-    username = data['email'].split('@')[0]  # Extract part before @ as username
-    
     # IMPORTANT: Clear all existing session data before login
     session.clear()
     
-    # Login via Java backend
-    result = auth_service.login_user({
-        'username': username,
-        'password': data['password']
-    })
+    result = auth_service.login_user(data['email'], data['password'])
+    if not result['success']:
+        return jsonify(result), result['status']
     
-    if result['success']:
-        # Store user session data with user-specific session ID
-        import uuid
-        import time
-        user_session_id = f"{username}_{str(uuid.uuid4())[:8]}_{int(time.time())}"
-        
-        session['user_data'] = {
-            'name': result.get('user', {}).get('fullName', 'User'),
-            'email': data['email'],
-            'username': username,
-            'mode': 'authenticated'
-        }
-        session['demoMode'] = 'false'
-        session['session_id'] = user_session_id
-        session['user_name'] = result.get('user', {}).get('fullName', 'User')
-        
-        # Initialize empty conversation and mood data for this specific user
-        session['conversation'] = []
-        session['mood_data'] = []
-        
-        return jsonify(result), 200
-    else:
-        return jsonify(result), 401
+    import uuid
+    import time
+    # The backend id is unique; two addresses can share the part before the @
+    user = result['user']
+    session['user_data'] = {
+        'name': user['fullName'],
+        'fullName': user['fullName'],
+        'email': user['email'],
+        'username': user['id'],
+        'mode': 'authenticated'
+    }
+    session['demoMode'] = 'false'
+    session['session_id'] = f"{user['id']}_{str(uuid.uuid4())[:8]}_{int(time.time())}"
+    session['user_name'] = user['fullName']
+    session['conversation'] = []
+    session['mood_data'] = []
+    
+    return jsonify(result), 200
 
 @main.route('/api/videos/mood/<mood>')
 def get_videos_by_mood(mood):
@@ -920,13 +887,11 @@ def get_mood_trends_api():
                 'message': 'User not authenticated'
             }), 401
         
-        # Get mood history and trends from Java backend
         mood_history = mood_tracking_service.get_user_mood_history()
-        mood_trends = mood_tracking_service.get_user_mood_trends()
+        mood_trends = mood_tracking_service.get_user_mood_trends(mood_history)
         
         # Format data for frontend
         chart_data = mood_tracking_service.format_mood_history_for_chart(mood_history)
-        dashboard_trends = mood_tracking_service.format_mood_trends_for_dashboard(mood_trends)
         
         # Detect concerning patterns
         concerns = mood_tracking_service.detect_concerning_patterns(mood_history, mood_trends)
@@ -934,7 +899,7 @@ def get_mood_trends_api():
         return jsonify({
             'success': True,
             'chartData': chart_data,
-            'trends': dashboard_trends,
+            'trends': mood_trends,
             'history': mood_history,
             'concerns': concerns,
             'hasData': len(mood_history) > 0
@@ -960,7 +925,7 @@ def get_dashboard_data():
         
         # Get mood trends
         mood_history = mood_tracking_service.get_user_mood_history()
-        mood_trends = mood_tracking_service.get_user_mood_trends()
+        mood_trends = mood_tracking_service.get_user_mood_trends(mood_history)
         
         # Get recent videos based on latest mood
         recent_videos = []
@@ -970,7 +935,6 @@ def get_dashboard_data():
         
         # Format data
         chart_data = mood_tracking_service.format_mood_history_for_chart(mood_history)
-        dashboard_trends = mood_tracking_service.format_mood_trends_for_dashboard(mood_trends)
         concerns = mood_tracking_service.detect_concerning_patterns(mood_history, mood_trends)
         
         # Get scene recommendations based on most common mood
@@ -1002,7 +966,7 @@ def get_dashboard_data():
             },
             'moodData': {
                 'chartData': chart_data,
-                'trends': dashboard_trends,
+                'trends': mood_trends,
                 'recentEntries': mood_history[:5],
                 'concerns': concerns
             },
@@ -1012,8 +976,8 @@ def get_dashboard_data():
             },
             'stats': {
                 'totalSessions': len(mood_history),
-                'averageMood': dashboard_trends.get('averageIntensity', 'N/A'),
-                'improvementTrend': dashboard_trends.get('improvementTrend', 'stable')
+                'averageMood': mood_trends.get('averageIntensity', 'N/A'),
+                'mostCommonMood': mood_trends.get('mostCommonMood', 'N/A')
             }
         })
         
@@ -1037,6 +1001,10 @@ def start_demo():
         data = request.json
         name = data.get('name', 'Guest')
         gender = data.get('gender', 'not-specified')
+        
+        # A demo must not keep using a logged-in account
+        if session.get('jwt_token'):
+            session.clear()
         
         # Set session for demo mode
         session['demoMode'] = 'true'
@@ -1144,7 +1112,7 @@ def get_therapeutic_goals():
         # Generate therapeutic goals based on mood patterns
         goals = []
         if mood_history:
-            latest_moods = [entry.get('primaryMood', 'neutral') for entry in mood_history[:5]]
+            latest_moods = [entry.get('mood', 'neutral') for entry in mood_history[:5]]
             
             # Generate goals based on recent patterns
             if 'anxious' in latest_moods:
@@ -1190,6 +1158,8 @@ def analyze_mood_frontend():
         text = data.get('text', '')
         intensity = data.get('intensity', 5)
         preferences = data.get('preferences', {})
+        if not isinstance(intensity, int) or not 1 <= intensity <= 10:
+            intensity = 5
         
         if not text.strip():
             return jsonify({
@@ -1214,47 +1184,34 @@ def analyze_mood_frontend():
         
         # Analyze mood using our local system
         emotional_context = analyze_mood(text)
-        
-        # Get comprehensive analysis
         analysis_result = mood_scene_mapper.analyze_mood_for_backend(
             mood_text=text,
             intensity=intensity,
             user_preferences=preferences
         )
         
-        # Store in Java backend
-        mood_storage_result = mood_tracking_service.store_mood_analysis(
-            text=text,
-            mood_data={
-                'primaryMood': emotional_context,
-                'intensity': intensity,
-                'confidenceScore': 0.85,  # Default confidence
-                'preferences': preferences,
-                'crisisRisk': analysis_result.crisis_risk
-            }
-        )
-        
-        if mood_storage_result.get('success'):
-            return jsonify({
-                'success': True,
-                'mood': {
-                    'primaryMood': emotional_context,
-                    'intensity': intensity,
-                    'confidenceScore': 0.85,
-                    'crisisRisk': analysis_result.crisis_risk
-                },
-                'message': 'Mood analysis completed and stored successfully'
-            })
-        else:
+        saved = mood_tracking_service.save_mood(emotional_context, 'check_in', intensity)
+        if not saved and mood_tracking_service.can_save():
             return jsonify({
                 'success': False,
                 'message': 'Failed to store mood analysis'
-            }), 500
+            }), 502
+        
+        return jsonify({
+            'success': True,
+            'saved': saved,
+            'mood': {
+                'primaryMood': emotional_context,
+                'intensity': intensity,
+                'crisisRisk': analysis_result.crisis_risk
+            }
+        })
         
     except Exception as e:
+        print(f"Mood check-in failed: {type(e).__name__}")
         return jsonify({
             'success': False,
-            'message': f'Error analyzing mood: {str(e)}'
+            'message': 'Error analyzing mood'
         }), 500
 
 @main.route('/api/logout', methods=['POST'])
