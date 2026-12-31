@@ -6,9 +6,9 @@ function colour(name: string) {
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 }
 
-// The glass with pure white behind it: the brightest it can ever look
-function glassOverWhite() {
-  const [, r, g, b, alpha] = css.match(/--glass: rgb\((\d+) (\d+) (\d+) \/ (\d+)%\);/)!.map(Number)
+// A see-through colour with pure white behind it: the brightest it can ever look
+function overWhite(name: string) {
+  const [, r, g, b, alpha] = css.match(new RegExp(`--${name}: rgb\\((\\d+) (\\d+) (\\d+) / (\\d+)%\\);`))!.map(Number)
   return [r, g, b].map((c) => (c * alpha + 255 * (100 - alpha)) / 100 / 255)
 }
 
@@ -25,18 +25,24 @@ function contrast(a: number[], b: number[]) {
 
 describe('theme', () => {
   it.each([
-    ['mist', 'pine'], ['amber', 'pine'], ['pine', 'amber'], ['mist', 'banner'],
+    ['mist', 'pine'], ['amber', 'pine'], ['pine', 'amber'],
     ['mist', 'field'], ['mist', 'alert-bg'], ['amber', 'alert-bg'], ['mist', 'moss'], ['soft', 'moss'],
     ['soft', 'pine'],
+    ['mist', 'bubble'], ['soft', 'bubble'],
   ])('%s on %s is readable (WCAG AA)', (text, background) => {
     expect(contrast(colour(text), colour(background))).toBeGreaterThanOrEqual(4.5)
   })
 
   it.each(['mist', 'soft', 'mint', 'amber'])('%s text on glass is readable over pure white (WCAG AA)', (text) => {
-    expect(contrast(colour(text), glassOverWhite())).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colour(text), overWhite('glass'))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('keeps the see-through notice readable over pure white (WCAG AA)', () => {
+    expect(contrast(colour('mist'), overWhite('veil'))).toBeGreaterThanOrEqual(4.5)
   })
 
   it('never animates the crisis block', () => {
+    expect(css).toMatch(/\.chat__log > :not\(\.crisis\) \{ animation: arrive/) // the entrance skips it
     expect(css).toMatch(/\.crisis, \.crisis \* \{ animation: none !important; transition: none !important; \}/)
     expect(css).toMatch(/\.shell--chat \.screen \{[^}]*animation: none/) // nor what it sits in
   })

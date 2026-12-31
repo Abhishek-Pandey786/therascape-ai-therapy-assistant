@@ -2,9 +2,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { ErrorMessage } from './api'
 import type { Chat, Item } from './chatStore'
+import { Companion } from './Companion'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SendIcon } from './icons'
-import { DISCLAIMER } from './Helplines'
+
+/** The treatment notice, short enough to stay on screen under the chat. */
+export const CHAT_DISCLAIMER =
+  'Not a replacement for professional mental health treatment. In a crisis, contact a helpline.'
 
 const MOOD_EMOJI: Record<string, string> = {
   Happy: '😊', Sad: '😔', Anxious: '😰', Angry: '😠', Stressed: '😵', Depressed: '😞', Neutral: '🤖',
@@ -35,13 +39,20 @@ function Message({ item }: { item: Item }) {
   if (item.kind === 'crisis') return <CrisisBlock text={item.text} />
   if (item.kind === 'error') return <ErrorMessage message={item.text} />
   if (item.kind === 'note') return <div className="message message--note"><p>{item.text}</p></div>
-  return (
+  const bubble = (
     <div className={`message message--${item.kind}`}>
       <p>
         <span className="visually-hidden">{item.kind === 'user' ? 'You: ' : 'TheraScape: '}</span>
         {item.text}
       </p>
       <time>{item.time}</time>
+    </div>
+  )
+  if (item.kind === 'user') return bubble
+  return (
+    <div className="reply">
+      <Companion />
+      {bubble}
     </div>
   )
 }
@@ -72,6 +83,8 @@ function useScroll(items: Item[], waiting: number) {
     const root = document.documentElement
     const crisisLast = items.at(-1)?.kind === 'crisis'
     if (!crisisLast) root.removeAttribute('data-crowded')
+    // The top of the list fades out under the header; a crisis block starts below that
+    const fade = () => parseFloat(getComputedStyle(list).paddingTop) || 0
     const place = () => {
       const block = crisisLast ? [...list.querySelectorAll<HTMLElement>('.crisis')].at(-1) : undefined
       if (!block) {
@@ -79,14 +92,14 @@ function useScroll(items: Item[], waiting: number) {
         return
       }
       // Too tall for the space: what is above the messages steps aside
-      if (block.offsetHeight > list.clientHeight) root.setAttribute('data-crowded', '')
-      list.scrollTop += block.getBoundingClientRect().top - list.getBoundingClientRect().top
+      if (block.offsetHeight > list.clientHeight - fade()) root.setAttribute('data-crowded', '')
+      list.scrollTop += block.getBoundingClientRect().top - list.getBoundingClientRect().top - fade()
     }
     place()
     // A reply that still does not fit when it arrives closes the keyboard, once.
     // Opening it again is left alone, with the numbers at the top
     const block = crisisLast ? [...list.querySelectorAll<HTMLElement>('.crisis')].at(-1) : undefined
-    if (block && waiting === 0 && root.hasAttribute('data-typing') && block.offsetHeight > list.clientHeight) {
+    if (block && waiting === 0 && root.hasAttribute('data-typing') && block.offsetHeight > list.clientHeight - fade()) {
       ;(document.activeElement as HTMLElement | null)?.blur()
     }
     // Again when the space changes, as when a phone keyboard opens
@@ -143,7 +156,6 @@ export function ChatScreen({ chat }: { chat: Chat }) {
       </div>
 
       <div className="chat__log" ref={log} role="log" aria-label="Conversation" tabIndex={0}>
-        <p className="chat__disclaimer">{DISCLAIMER}</p>
         {items.map((item) => <Message key={item.id} item={item} />)}
         {waiting > 0 && (
           <div className="typing" aria-label="TheraScape is typing" role="img">
@@ -160,6 +172,8 @@ export function ChatScreen({ chat }: { chat: Chat }) {
           <SendIcon />
         </button>
       </form>
+
+      <p className="chat__disclaimer">{CHAT_DISCLAIMER}</p>
 
       {asking && (
         <ConfirmDialog title="Welcome back!" safeIsMain cancel="Continue Chat" confirm="Start Fresh"

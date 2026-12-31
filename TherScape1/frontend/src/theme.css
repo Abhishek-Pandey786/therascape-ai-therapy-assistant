@@ -1,7 +1,6 @@
 /* Colour pairs used for text are checked for contrast in theme.test.ts */
 :root {
   --pine: #0f2a22;
-  --banner: #173a2f;
   --moss: #2f5d46;
   --fern: #7fa882;
   --mist: #eef3ec;
@@ -13,6 +12,9 @@
   --alert-bg: #43201d;
   /* Frosted glass. Dark enough for the text on it even with pure white behind */
   --glass: rgb(8 30 23 / 82%);
+  /* The demo notice: see-through, but readable even over white */
+  --veil: rgb(8 30 23 / 66%);
+  --bubble: #17392d;
 
   --radius: 18px;
   --shadow: 0 12px 32px rgb(6 20 15 / 28%);
@@ -75,7 +77,9 @@ a { color: var(--mint); font-weight: 700; }
 .scroll { overflow-y: auto; scroll-padding: 0.5rem; }
 .scroll:focus { outline: none; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
-  padding: 0.75rem 1rem; background: var(--pine); color: var(--mist); }
+  padding: 0.75rem 1rem; color: var(--mist);
+  /* Only the dark top of the sky is ever behind it, so a faint fade is enough */
+  background: linear-gradient(rgb(8 30 23 / 40%), transparent); }
 .topbar strong { font-size: 1.15rem; }
 .topbar__who { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem;
   font-size: 0.9rem; text-align: right; overflow-wrap: anywhere; }
@@ -88,8 +92,9 @@ a { color: var(--mint); font-weight: 700; }
   font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
 .topbar__who .help-button { gap: 0.35rem; border-color: var(--amber); background: var(--amber); color: var(--pine); }
 .help-button svg { width: 1.2rem; height: 1.2rem; }
-.notice { margin: 0; padding: 0.3rem 1rem; background: var(--banner); color: var(--mist);
-  border-bottom: 1px solid var(--fern); font-size: 0.8rem; font-weight: 600; text-align: center; }
+.notice { justify-self: center; margin: 0.35rem 0.75rem 0; padding: 0.2rem 0.9rem;
+  border: 1px solid rgb(127 168 130 / 55%); border-radius: 14px; background: var(--veil); color: var(--mist);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font-size: 0.8rem; font-weight: 600; text-align: center; }
 .page { max-width: 44rem; margin: 0 auto; padding: 1rem; }
 .card { background: var(--glass); border: 1px solid rgb(238 243 236 / 18%); border-radius: var(--radius);
   box-shadow: var(--shadow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
@@ -132,11 +137,14 @@ legend { padding: 0; font-weight: 700; }
 
 /* Chat: the messages take the space, and the box for typing sits above the dock */
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.shell--chat .page { display: flex; flex-direction: column; height: 100%; padding: 0.5rem 0.75rem 0.25rem; }
+.shell--chat .page { display: flex; flex-direction: column; width: 100%; max-width: 760px; height: 100%;
+  padding: 0.5rem 0 0; }
 .shell--chat .screen { display: flex; flex: 1; flex-direction: column; min-height: 0; animation: none; }
-.chat { position: relative; display: flex; flex: 1; flex-direction: column; gap: 0.5rem; min-height: 0; }
-.chat__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 0.75rem; padding: 0.25rem 0.8rem;
-  border-radius: 14px; background: var(--pine); font-size: 0.82rem; }
+.chat { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0;
+  border: 1px solid rgb(238 243 236 / 18%); border-radius: var(--radius); background: var(--glass);
+  box-shadow: var(--shadow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.chat__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 0.75rem; padding: 0.3rem 0.9rem;
+  border-bottom: 1px solid rgb(238 243 236 / 14%); font-size: 0.82rem; }
 .chat__status { margin: 0; }
 .chat__timer { font-variant-numeric: tabular-nums; }
 .chat__mood summary { cursor: pointer; }
@@ -147,26 +155,35 @@ legend { padding: 0; font-weight: 700; }
 .chat__moods p { margin: 0.25rem 0 0; }
 .chat__old { justify-self: end; white-space: nowrap; }
 .chat__log { display: flex; flex: 1; flex-direction: column; gap: 0.6rem; min-height: 0; overflow-y: auto;
-  overscroll-behavior: contain; padding: 0.15rem;
+  overscroll-behavior: contain; padding: 0.9rem 0.7rem 0.4rem;
+  /* Messages fade away under the header instead of being sliced by its edge */
+  -webkit-mask-image: linear-gradient(transparent, #000 0.9rem); mask-image: linear-gradient(transparent, #000 0.9rem);
   overflow-anchor: none; /* useScroll places it; anchoring would undo that when the numbers move up */ }
 .chat__log > * { flex-shrink: 0; }
-.chat__disclaimer { margin: 0; padding: 0.35rem 0.7rem; border-radius: 10px; background: var(--pine);
-  color: var(--soft); font-size: 0.75rem; }
+/* Takes up the spare room, so messages start at the bottom and grow upward */
+.chat__log::before { content: ''; margin-top: auto; }
+.chat__log > :not(.crisis) { animation: arrive 0.35s ease-out backwards; }
+@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+.scroll, .chat__log { scrollbar-width: thin; scrollbar-color: var(--fern) transparent; }
+.chat__disclaimer { margin: 0; padding: 0 0.9rem 0.35rem; color: var(--soft); font-size: 0.7rem; line-height: 1.35;
+  text-align: center; }
+.reply { display: flex; align-items: flex-end; align-self: flex-start; gap: 0.4rem; max-width: 92%; }
+.reply .message { max-width: 100%; }
+.companion { flex-shrink: 0; width: 1.9rem; height: 1.9rem; }
 .message { max-width: 85%; margin: 0; padding: 0.55rem 0.85rem; border: 1px solid rgb(238 243 236 / 18%);
   border-radius: 16px; overflow-wrap: anywhere; }
 .message p { margin: 0; white-space: pre-line; }
 .message time { display: block; color: var(--soft); font-size: 0.7rem; text-align: right; }
-.message--bot { align-self: flex-start; border-bottom-left-radius: 4px; background: var(--glass);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.message--bot { border-bottom-left-radius: 4px; background: var(--bubble); }
 .message--user { align-self: flex-end; border-bottom-right-radius: 4px; background: var(--moss); }
-.message--note { align-self: flex-start; background: var(--pine); color: var(--soft); font-size: 0.85rem; }
+.message--note { align-self: flex-start; background: var(--bubble); color: var(--soft); font-size: 0.85rem; }
 .chat__log .error p { margin: 0.35rem 0; }
-.typing { display: flex; align-self: flex-start; gap: 0.3rem; padding: 0.7rem 0.9rem; border-radius: 16px; background: var(--pine); }
+.typing { display: flex; align-self: flex-start; gap: 0.3rem; padding: 0.7rem 0.9rem; border-radius: 16px; background: var(--bubble); }
 .typing span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--mist); animation: blink 1.2s ease-in-out infinite; }
 .typing span:nth-child(2) { animation-delay: 0.2s; }
 .typing span:nth-child(3) { animation-delay: 0.4s; }
 @keyframes blink { 40% { opacity: 0.25; } }
-.composer { display: flex; gap: 0.5rem; }
+.composer { display: flex; gap: 0.5rem; padding: 0.4rem 0.6rem; }
 .composer input { flex: 1; min-width: 0; }
 .composer input:not([type='radio']) { border-radius: 999px; padding-inline: 1.1rem; }
 .composer button { display: grid; flex-shrink: 0; place-items: center; width: 3rem; height: 3rem; padding: 0; border: 0;
@@ -192,6 +209,15 @@ legend { padding: 0; font-weight: 700; }
 :root[data-crowded] .topbar, :root[data-crowded] .notice, :root[data-crowded] .chat__head,
 :root[data-crowded] .chat__disclaimer { display: none; }
 :root[data-typing] .crisis__calls { order: -1; } /* numbers first if space is very tight */
+/* and the panel gives up its spare edges */
+:root[data-typing] .shell--chat .page { padding-top: 0; }
+:root[data-typing] .composer { padding-block: 0.25rem; }
+:root[data-typing] .chat__log { padding-bottom: 0.15rem; }
+
+/* Phones: the panel runs edge to edge */
+@media (max-width: 759px) {
+  .chat { border-inline: 0; border-radius: 0; }
+}
 
 /* Help page; also shown by itself when the app cannot load */
 .help { display: grid; gap: 1rem; overflow-wrap: anywhere; }
@@ -236,6 +262,7 @@ legend { padding: 0; font-weight: 700; }
 
 /* One-line top bar on phones, to leave room for what is below */
 @media (max-width: 600px) {
+  .notice { line-height: 1.35; }
   .topbar { gap: 0.5rem; padding: 0.4rem 0.75rem; }
   .topbar__who { flex-wrap: nowrap; }
   .topbar__who span { min-width: 0; max-width: 11rem; font-size: 0.78rem; line-height: 1.25; }
@@ -244,6 +271,11 @@ legend { padding: 0; font-weight: 700; }
 
 @media (min-width: 800px) {
   .page { padding: 2rem; }
+  .chat__head { grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; }
+  .chat__status { grid-area: 1 / 1; }
+  .chat__mood { grid-area: 1 / 2; }
+  .chat__timer { grid-area: 1 / 3; }
+  .chat__old { grid-area: 1 / 4; }
   .forest__moon { right: 9%; top: 20%; width: 5rem; height: 5rem; }
 }
 

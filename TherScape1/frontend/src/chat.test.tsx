@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HELPLINE_NOTE } from './api'
 import { App } from './App'
+import { CHAT_DISCLAIMER } from './Chat'
 import {
   BUSY_STATUS, CHECK_INS, greeting, NOT_CLEARED, NOT_PROCESSED, NOT_REACHED, READY_STATUS, VIDEOS_NOTE,
 } from './chatStore'
@@ -179,6 +180,19 @@ describe('crisis reply', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(calls.filter((url) => url === '/check_previous_conversation')).toHaveLength(1)
   })
+})
+
+it('puts the companion beside AI replies only, with the notice outside the list', async () => {
+  await open({ reply: (m) => (m === 'crisis' ? { success: true, crisis: true, response: 'helplines' } : { success: true, response: 'ok' }) })
+
+  await send('hello')
+  await send('crisis')
+
+  expect(log().querySelectorAll('.companion')).toHaveLength(2) // the greeting and one reply
+  expect(log().querySelectorAll('.reply .message--bot')).toHaveLength(2)
+  expect(within(log()).getByRole('alert').closest('.reply')).toBeNull()
+  expect(log().textContent).not.toContain(CHAT_DISCLAIMER)
+  expect(screen.getByText(CHAT_DISCLAIMER)).toBeTruthy()
 })
 
 it('shows replies and history as plain text, never HTML or links', async () => {
