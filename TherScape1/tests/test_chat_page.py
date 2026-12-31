@@ -78,3 +78,33 @@ def test_voice_replies_keep_their_video_cards():
         browser.close()
 
     assert videos == [{'id': 'abc'}]
+
+
+def test_the_mood_panel_lists_only_real_messages():
+    """Nothing on page load, one entry per ordinary reply, none for a crisis."""
+    with sync_api.sync_playwright() as playwright:
+        browser = launch(playwright)
+        page = browser.new_page()
+        page.set_content(PAGE + '<div id="currentMoodName"></div><div id="moodTimeline"></div>')
+        page.add_script_tag(path=str(MAIN_JS))
+        page.evaluate("""() => {
+            window.fetch = async (url, options) => ({ json: async () =>
+                JSON.parse(options.body).message === 'crisis'
+                    ? { success: true, crisis: true, response: 'helplines' }
+                    : { success: true, response: 'ok', emotion: 'Sad' } });
+            initializeMoodDisplay();
+            initializeChat();
+        }""")
+        page.wait_for_timeout(1500)
+        entries = page.locator('#moodTimeline .mood-timeline-name')
+        on_load = entries.all_text_contents()
+
+        for message in ('first', 'crisis', 'second'):
+            page.fill('#userMessage', message)
+            page.press('#userMessage', 'Enter')
+            page.wait_for_timeout(2500)
+        after = entries.all_text_contents()
+        browser.close()
+
+    assert on_load == []
+    assert after == ['Sad', 'Sad']

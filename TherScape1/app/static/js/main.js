@@ -1784,18 +1784,9 @@ function showMoodAnalyzing() {
     }
 }
 
-// Initialize mood display
+// Initialize mood display: empty until a message gets a mood
 function initializeMoodDisplay() {
-    // Set initial state
-    showMoodAnalyzing();
-    
-    // Add some sample mood history for demonstration
-    if (moodHistory.length === 0) {
-        // Add a neutral starting mood
-        setTimeout(() => {
-            updateMoodDisplay('Neutral');
-        }, 1000);
-    }
+    resetMoodDisplay();
 }
 
 // Initialize logout button functionality
