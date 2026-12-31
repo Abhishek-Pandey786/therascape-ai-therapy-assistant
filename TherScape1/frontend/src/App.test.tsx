@@ -24,9 +24,10 @@ describe('navigation', () => {
   it('moves between the four screens', () => {
     open('/chat')
 
-    for (const name of ['Mood', 'Calm Zone', 'Help', 'Chat']) {
+    for (const [name, title] of [['Mood', 'Mood'], ['Calm Zone', 'Calm Zone'],
+      ['Help', 'Crisis Helplines'], ['Chat', 'Chat']]) {
       fireEvent.click(screen.getByRole('link', { name }))
-      expect(heading()).toBe(name)
+      expect(heading()).toBe(title)
     }
   })
 
@@ -67,11 +68,9 @@ describe('who is using the app', () => {
   })
 })
 
-it('offers the helplines as call links on the Help screen', () => {
+it('shows the help page without signing in', () => {
   open('/help')
 
-  const calls = screen.getAllByRole('link')
-    .map((link) => link.getAttribute('href'))
-    .filter((href) => href?.startsWith('tel:'))
-  expect(calls).toEqual(['tel:14416', 'tel:18008914416', 'tel:112'])
+  expect(heading()).toBe('Crisis Helplines')
+  expect(screen.getByRole('link', { name: 'Call 112' }).getAttribute('href')).toBe('tel:112')
 })

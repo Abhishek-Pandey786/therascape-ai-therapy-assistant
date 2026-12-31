@@ -1,6 +1,7 @@
 // Placeholders until each screen is built. Links to the current pages are
 // plain anchors, so the browser leaves the new app.
 import type { ReactNode } from 'react'
+import { HelpContent } from './Helplines'
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -37,10 +38,4 @@ export const CalmPage = () => (
   </Card>
 )
 
-export const HelpPage = () => (
-  <Card title="Help">
-    <p>Tele-MANAS (free, 24x7): <a href="tel:14416">14416</a> or <a href="tel:18008914416">1-800-891-4416</a></p>
-    <p>Emergency: <a href="tel:112">112</a></p>
-    <p><a href="/crisis">All helplines and safety information</a></p>
-  </Card>
-)
+export const HelpPage = HelpContent

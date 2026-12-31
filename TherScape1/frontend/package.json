@@ -7,9 +7,9 @@
     "node": ">=22.22.2"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "dev": "vite --configLoader bundle",
+    "build": "tsc --noEmit && vite build --configLoader bundle",
+    "test": "vitest run --configLoader bundle"
   },
   "dependencies": {
     "@fontsource-variable/nunito": "^6.0.2",

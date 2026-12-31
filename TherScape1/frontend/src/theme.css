@@ -9,6 +9,7 @@
   --ink: #14231d;
   --ink-soft: #45574d;
   --amber: #e8b45a;
+  --alert: #a4271f;
 
   --radius: 18px;
   --shadow: 0 12px 32px rgb(6 20 15 / 28%);
@@ -64,6 +65,19 @@ a:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
   padding: 1.5rem; animation: rise 0.35s ease-out; }
 .card p:last-child { margin-bottom: 0; }
 .muted { color: var(--ink-soft); }
+
+/* Help page; also shown by itself when the app cannot load */
+.help { display: grid; gap: 1rem; overflow-wrap: anywhere; }
+.help h2 { margin: 0 0 0.5rem; font-size: 1.2rem; line-height: 1.3; }
+.help h3 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.helpline + .helpline { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--fern); }
+.helpline p { margin-top: 0.35rem; }
+.card--alert { border-left: 6px solid var(--alert); }
+.calls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.calls a { display: flex; align-items: center; justify-content: center; flex: 1 1 12rem; min-height: 3rem;
+  padding: 0.5rem 1rem; border-radius: 999px; background: var(--pine); color: var(--mist); text-decoration: none; }
+.disclaimer { color: var(--ink-soft); font-size: 0.9rem; }
+.fallback { max-width: 44rem; margin: 0 auto; padding: 1rem; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
 .nav { position: fixed; inset: auto 0 0 0; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr);

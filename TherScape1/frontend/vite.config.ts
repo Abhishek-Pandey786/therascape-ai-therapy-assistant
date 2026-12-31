@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { noLoadHelplines } from './src/noLoadHelplines'
 
 // Flask serves the build at /app/ and the API from the same origin. In
 // development Vite passes API calls on, so there is no CORS in either case.
@@ -11,7 +12,7 @@ const FLASK_PATHS = [
 
 export default defineConfig({
   base: '/app/',
-  plugins: [react()],
+  plugins: [react(), noLoadHelplines()],
   server: {
     proxy: Object.fromEntries(FLASK_PATHS.map((path) => [path, FLASK])),
   },
