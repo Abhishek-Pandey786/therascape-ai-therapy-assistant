@@ -5,6 +5,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
 from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
+from app.models.mood_words import label_mood
 from groq import Groq
 
 # Load environment variables
@@ -291,7 +292,7 @@ def _fallback_reply(user_input, emotion, session_id):
 
 def analyze_mood(text):
     """Label the mood with keyword rules; no AI call."""
-    return keyword_mood_detection(text)
+    return label_mood(text)
 
 def combine_emotional_context(text):
     """Combine emotional analyses into a single context"""
@@ -520,80 +521,6 @@ def get_natural_emotion_response(emotion, user_input, session_id):
     # Simple selection without complex tracking for now
     import random
     return random.choice(responses)
-
-def keyword_mood_detection(text):
-    """Enhanced keyword-based mood detection as ultimate fallback"""
-    text_lower = text.lower().strip()
-    
-    # Handle very short or simple responses
-    if len(text_lower) <= 3:
-        return "Neutral"
-    
-    # Check for simple greetings and neutral responses
-    neutral_patterns = [
-        'hello', 'hi', 'hey', 'good morning', 'good afternoon', 'good evening',
-        'how are you', 'what\'s up', 'nothing much', 'not much', 'fine', 'okay',
-        'ok', 'alright', 'sure', 'yes', 'no', 'maybe', 'i guess', 'can u respond'
-    ]
-    
-    if any(pattern in text_lower for pattern in neutral_patterns):
-        return "Neutral"
-    
-    # Check for frustration/anger patterns first (most specific)
-    if any(phrase in text_lower for phrase in [
-        'not helping', 'not understanding', 'already said', 'told you',
-        'going anywhere', 'not working', 'frustrated', 'angry', 'mad',
-        'annoyed', 'irritated', 'pissed', 'furious'
-    ]):
-        return "Angry"
-    
-    # Check for anxiety patterns
-    elif any(word in text_lower for word in [
-        'anxious', 'nervous', 'worry', 'worried', 'scared', 'fear', 'panic',
-        'terrified', 'overwhelming', 'presentation', 'meeting', 'performance'
-    ]):
-        return "Anxious"
-    
-    # Check for stress patterns
-    elif any(word in text_lower for word in [
-        'stress', 'stressed', 'overwhelmed', 'pressure', 'burden', 'exhausted',
-        'tired', 'overworked', 'workload', 'deadline', 'demanding', 'boss'
-    ]):
-        return "Stressed"
-    
-    # Check for depression patterns (more severe)
-    elif any(phrase in text_lower for phrase in [
-        'hopeless', 'no point', 'empty', 'nothing matters', 'end it all',
-        'can\'t go on', 'worthless', 'meaningless', 'depressed', 'despair'
-    ]) or any(word in text_lower for word in [
-        'hopeless', 'empty', 'worthless', 'meaningless', 'despair', 'depressed'
-    ]):
-        return "Depressed"
-    
-    # Check for sadness patterns (more temporary)
-    elif any(word in text_lower for word in [
-        'sad', 'unhappy', 'down', 'blue', 'miserable', 'disappointed',
-        'devastated', 'heartbroken', 'lonely', 'relationship ended',
-        'breakup', 'broke up'
-    ]):
-        return "Sad"
-    
-    # Check for happiness patterns
-    elif any(word in text_lower for word in [
-        'happy', 'joy', 'great', 'wonderful', 'excited', 'amazing', 'fantastic',
-        'love', 'awesome', 'thrilled', 'delighted', 'pleased', 'good', 'well'
-    ]):
-        return "Happy"
-    
-    # Check for sleep/health issues (often stress-related)
-    elif any(phrase in text_lower for phrase in [
-        'trouble sleeping', 'can\'t sleep', 'insomnia', 'sleep problems',
-        'keep thinking', 'racing thoughts', 'mind racing'
-    ]):
-        return "Anxious"
-    
-    else:
-        return "Neutral"
 
 def get_smart_fallback_response(user_input, emotion, session_id):
     """Intelligent fallback when AI models fail"""
