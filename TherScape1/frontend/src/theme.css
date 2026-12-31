@@ -74,6 +74,10 @@ a { color: var(--mint); font-weight: 700; }
 .topbar strong { font-size: 1.15rem; }
 .topbar__who { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem;
   font-size: 0.9rem; text-align: right; overflow-wrap: anywhere; }
+.topbar__brand { display: flex; align-items: center; gap: 0.5rem; }
+.motion-toggle { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0;
+  border: 1px solid var(--fern); border-radius: 50%; background: none; color: var(--mist); cursor: pointer; }
+.motion-toggle svg { width: 1.1rem; height: 1.1rem; }
 .topbar__who a, .topbar__who button { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 0.9rem;
   border: 1px solid var(--fern); border-radius: 999px; background: none; color: var(--mist);
   font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
@@ -166,7 +170,13 @@ legend { padding: 0; font-weight: 700; }
   .scroll { overflow: visible; }
 }
 
+/* The pause button. Keep in step with the reduced-motion rules below */
+:root[data-motion='paused'] *, :root[data-motion='paused'] *::before, :root[data-motion='paused'] *::after {
+  animation: none !important; transition: none !important; }
+:root[data-motion='paused'] .forest * { translate: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .forest * { translate: none !important; } /* parallax */
+  .motion-toggle { display: none; } /* nothing moves, so nothing to pause */
 }

@@ -23,3 +23,5 @@ export const HelpIcon = () => (
   <Icon><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3.5" />
     <path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9" /></Icon>
 )
+export const PauseIcon = () => <Icon><path d="M9 6v12M15 6v12" /></Icon>
+export const PlayIcon = () => <Icon><path d="M8 5l11 7-11 7z" /></Icon>

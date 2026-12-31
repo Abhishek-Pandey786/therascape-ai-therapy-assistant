@@ -4,6 +4,7 @@ import { Demo, Login, Register, Welcome } from './account'
 import { ErrorMessage, post } from './api'
 import { ForestBackground } from './ForestBackground'
 import { CalmIcon, ChatIcon, HelpIcon, MoodIcon } from './icons'
+import { MotionToggle } from './motion'
 import { CalmPage, ChatPage, HelpPage, MoodPage } from './pages'
 import { useSession, type Session } from './session'
 
@@ -93,7 +94,10 @@ export function App() {
       <ForestBackground />
       <div className="shell">
         <header className="topbar">
-          <strong>TheraScape</strong>
+          <div className="topbar__brand">
+            <strong>TheraScape</strong>
+            <MotionToggle />
+          </div>
           <Account session={session} onLeave={leave} />
         </header>
         {/* The whole app is a demo, so this shows on every screen for everyone */}

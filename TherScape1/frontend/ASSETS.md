@@ -6,6 +6,6 @@ Everything the new front end draws or bundles. Add a row when you add an asset.
 |---|---|---|---|
 | Forest background (moon, stars, ridge, pines, mist, fireflies) | `src/forest.ts`, `src/ForestBackground.tsx`, `src/theme.css` | Drawn in code for this project | CC0 1.0 |
 | Paper grain | `src/theme.css` (SVG noise filter) | Made for this project | CC0 1.0 |
-| Navigation icons | `src/icons.tsx` | Drawn for this project | CC0 1.0 |
+| Navigation and pause/play icons | `src/icons.tsx` | Drawn for this project | CC0 1.0 |
 | Tab icon | `public/favicon.svg` | Drawn for this project | CC0 1.0 |
 | Nunito variable font | npm `@fontsource-variable/nunito` 6.0.2, bundled by the build | [The Nunito Project Authors](https://github.com/googlefonts/nunito), packaged by Fontsource | SIL Open Font License 1.1, shipped as `public/licenses/nunito-OFL.txt` |
