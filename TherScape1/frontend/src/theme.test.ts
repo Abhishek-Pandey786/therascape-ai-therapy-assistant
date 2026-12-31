@@ -20,7 +20,7 @@ function contrast(a: string, b: string) {
 describe('theme', () => {
   it.each([
     ['ink', 'surface'], ['ink-soft', 'surface'], ['moss', 'surface'],
-    ['mist', 'pine'], ['amber', 'pine'], ['ink', 'amber'],
+    ['mist', 'pine'], ['amber', 'pine'], ['mist', 'banner'],
   ])('%s on %s is readable (WCAG AA)', (text, background) => {
     expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5)
   })
