@@ -2,6 +2,7 @@ from flask import Blueprint, render_template, request, jsonify, session, redirec
 from app.models.therapy_bot import get_chat_response, analyze_mood, combine_emotional_context
 from app.models.mood_scene_mapping import mood_scene_mapper, MoodCategory
 from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
+from app.models.video_talk import wants_videos
 from app.models.videos import videos_for
 from app.services.auth_service import auth_service
 from app.services.mood_tracking_service import mood_tracking_service
@@ -159,29 +160,11 @@ def chat():
         # Add emotional context to the last message
         messages[-1]['emotionalContext'] = emotional_context
         
-        # Pass user_name and session_id to the bot
-        bot_response = get_chat_response(messages, user_name=current_user_name, session_id=session['session_id'])
-        if had_crisis() and HELPLINE_NOTE not in bot_response:
-            bot_response = f"{bot_response}\n\n{HELPLINE_NOTE}"
-        
-        # Add bot response to conversation
-        session['conversation'].append({
-            'role': 'assistant',
-            'content': bot_response,
-            'emotionalContext': emotional_context
-        })
-        
-        # Store mood data in local session
-        store_mood_data(emotional_context)
-        
-        # Save the label only, for logged-in users; crisis messages returned earlier
-        mood_tracking_service.save_mood(emotional_context, 'chat')
-        
         # Import video recommendation intelligence
         from app.models.therapy_bot import should_recommend_video
         
-        # Get current conversation from session
-        conversation = session.get('conversation', [])
+        # The rules count the reply about to be written, so stand in for it
+        conversation = session['conversation'] + [{'role': 'assistant', 'content': ''}]
         
         # Check if video has already been recommended in this conversation
         videos_recommended_count = session.get('videos_recommended_count', 0)
@@ -194,7 +177,7 @@ def chat():
         )
         
         # Enforce max 1 video per conversation rule unless user explicitly asks for more
-        user_asks_for_more = any(phrase in user_message.lower() for phrase in [
+        user_asks_for_more = wants_videos(user_message) or any(phrase in user_message.lower() for phrase in [
             'another video', 'more videos', 'different video', 'show me more', 'other videos'
         ])
         
@@ -212,6 +195,25 @@ def chat():
         else:
             print(f"Video recommendation not triggered: {recommendation_reason}")
             # No videos recommended - empty list
+        
+        # Pass user_name and session_id to the bot
+        bot_response = get_chat_response(messages, user_name=current_user_name, session_id=session['session_id'],
+                                         videos_attached=bool(formatted_videos))
+        if had_crisis() and HELPLINE_NOTE not in bot_response:
+            bot_response = f"{bot_response}\n\n{HELPLINE_NOTE}"
+        
+        # Add bot response to conversation
+        session['conversation'].append({
+            'role': 'assistant',
+            'content': bot_response,
+            'emotionalContext': emotional_context
+        })
+        
+        # Store mood data in local session
+        store_mood_data(emotional_context)
+        
+        # Save the label only, for logged-in users; crisis messages returned earlier
+        mood_tracking_service.save_mood(emotional_context, 'chat')
         
         # Export comprehensive analysis for potential backend use
         backend_data = mood_scene_mapper.export_for_backend(analysis_result)

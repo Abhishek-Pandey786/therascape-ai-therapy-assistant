@@ -1419,7 +1419,7 @@ async function getBotResponseWithVoice(userMessage) {
             resetMoodDisplay();
         } else if (data.success) {
             // Add bot message to chat
-            addMessageToChat('bot', data.response, data.emotion);
+            addMessageToChat('bot', data.response, data.emotion, data.videos || []);
             addCheckInIfDue();
             
             if (data.emotion) {

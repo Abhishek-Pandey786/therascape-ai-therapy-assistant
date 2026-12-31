@@ -1,4 +1,4 @@
-"""The periodic check-in in the chat page, run in a real browser.
+"""The chat page script, run in a real browser.
 
 Skipped unless Playwright is installed (pip install playwright) with a browser:
 its own Chromium (playwright install chromium) or Microsoft Edge.
@@ -59,3 +59,22 @@ def test_no_check_in_after_a_crisis_reply():
     messages = send_sixth_message({'success': True, 'crisis': True, 'response': 'helplines'})
 
     assert messages == ['sixth message', 'helplines']
+
+
+def test_voice_replies_keep_their_video_cards():
+    with sync_api.sync_playwright() as playwright:
+        browser = launch(playwright)
+        page = browser.new_page()
+        page.set_content(PAGE)
+        page.add_script_tag(path=str(MAIN_JS))
+        videos = page.evaluate("""async () => {
+            window.fetch = async () => ({ json: async () =>
+                ({ success: true, response: 'below', videos: [{ id: 'abc' }] }) });
+            let attached;
+            window.addMessageToChat = (sender, message, emotion, videos) => { attached = videos; };
+            await getBotResponseWithVoice('send me a video');
+            return attached;
+        }""")
+        browser.close()
+
+    assert videos == [{'id': 'abc'}]

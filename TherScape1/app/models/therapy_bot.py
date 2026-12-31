@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
 from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
 from app.models.links import strip_links
+from app.models.video_talk import declines_videos, match_reply_to_cards, wants_videos
 from app.models.mood_words import label_mood
 from groq import Groq
 
@@ -82,10 +83,11 @@ Guidelines:
 
 6. **Safety First** – Follow the safety rules at the end of these instructions.
 
-7. **Links and videos** - You cannot send links or videos:
+7. **Links and videos**:
    - Never write a web address, and never name or describe a specific video, channel or website
-   - Never offer to send, share or find a link or a video, even if asked; say you cannot
-   - The app itself may show video cards below your reply; you do not choose them, so do not announce them
+   - You do not choose or send videos. When videos are wanted, the app shows them itself as cards below your reply
+   - Never say you cannot recommend, share or show videos, and never offer to find one
+   - Each request says whether cards are attached; only say videos are below when it says they are
 
 Example Response Structure:
 - Acknowledge their emotion: "I can hear that you're feeling..."
@@ -244,7 +246,12 @@ def _is_crisis_turn(message):
         return True
     return message['role'] == 'user' and is_crisis(message['content'])
 
-def get_chat_response(messages, user_name=None, session_id=None):
+# Added to the system prompt for each turn
+CARDS_ATTACHED = ("Video cards are attached below this reply. If the user asked for videos, say "
+                  "briefly that they are below.")
+NO_CARDS = "No video cards are attached to this reply. Do not say or imply that videos are below."
+
+def get_chat_response(messages, user_name=None, session_id=None, videos_attached=False):
     """Get one reply from the model for the latest message.
 
     user_name is accepted for callers but never sent to the model.
@@ -269,7 +276,7 @@ def get_chat_response(messages, user_name=None, session_id=None):
     user_input = messages[-1]['content']
     emotion_context = messages[-1].get('emotionalContext', 'Neutral')
     
-    system = f"{THERAPIST_PROMPT}\n\nDetected mood (a keyword guess, may be wrong): {emotion_context}\nReply in 3-5 sentences."
+    system = f"{THERAPIST_PROMPT}\n\nDetected mood (a keyword guess, may be wrong): {emotion_context}\n{CARDS_ATTACHED if videos_attached else NO_CARDS}\nReply in 3-5 sentences."
     prompt = [{'role': 'system', 'content': system}]
     prompt += [{'role': m['role'], 'content': m['content'][:MAX_MESSAGE_CHARS]}
                for m in messages[-HISTORY_MESSAGES:]]
@@ -278,7 +285,7 @@ def get_chat_response(messages, user_name=None, session_id=None):
         bot_response = strip_links(
             _within_deadline(lambda: request_reply(prompt), REQUEST_TIMEOUT_SECONDS))
         if bot_response:
-            return bot_response
+            return match_reply_to_cards(bot_response, videos_attached)
         print("Empty reply from the model, using fallback")
     except Exception as e:
         # Log the type and status only; error text could contain request details
@@ -724,6 +731,11 @@ def should_recommend_video(user_message, conversation_history, emotional_context
     based on the therapeutic guidelines provided.
     """
     user_message_lower = user_message.lower()
+    
+    if declines_videos(user_message):
+        return False, "User does not want videos"
+    if wants_videos(user_message):
+        return True, "User asked for videos"
     
     # Check if this is the start of conversation (greeting only)
     if len(conversation_history) <= 2:  # Only bot greeting and user's first message

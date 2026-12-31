@@ -38,5 +38,5 @@ def test_a_link_from_the_model_never_reaches_the_chat(client, monkeypatch):
 
 
 def test_the_prompt_says_links_cannot_be_sent():
-    assert 'You cannot send links or videos' in therapy_bot.THERAPIST_PROMPT
+    assert 'Never write a web address' in therapy_bot.THERAPIST_PROMPT
     assert 'Would you like me to share' not in therapy_bot.THERAPIST_PROMPT
