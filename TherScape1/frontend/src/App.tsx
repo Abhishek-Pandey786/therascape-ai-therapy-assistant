@@ -11,6 +11,7 @@ import { MotionToggle } from './motion'
 import { CalmPage, ChatSignedOut, HelpPage, MoodPage } from './pages'
 import { useSession, type Session } from './session'
 import { useVisibleHeight } from './useVisibleHeight'
+import { createVoice } from './voice'
 
 export const DEMO_NOTICE = 'Demo only. Use made-up messages, not personal information.'
 
@@ -88,6 +89,9 @@ export function App() {
   const mode = session?.mode
   const name = session?.name ?? ''
   const chat = useMemo(() => (mode === 'demo' || mode === 'user' ? createChat(mode, name) : null), [mode, name])
+  const voice = useMemo(() => chat && createVoice(chat), [chat])
+  // Ending the conversation also ends its recording and reading aloud
+  useEffect(() => voice?.attach(), [voice])
   useVisibleHeight()
 
   async function leave() {
@@ -126,7 +130,7 @@ export function App() {
                 <Route path="/register" element={<Register />} />
                 <Route path="/login" element={<Login onSessionChange={refresh} />} />
                 <Route path="/demo" element={<Demo onSessionChange={refresh} />} />
-              <Route path="/chat" element={session && (chat ? <ChatScreen chat={chat} /> : <ChatSignedOut />)} />
+              <Route path="/chat" element={session && (chat && voice ? <ChatScreen chat={chat} voice={voice} /> : <ChatSignedOut />)} />
               {SCREENS.map(({ path, Page }) => Page && <Route key={path} path={path} element={<Page />} />)}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

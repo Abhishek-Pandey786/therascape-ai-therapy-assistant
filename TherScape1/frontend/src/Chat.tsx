@@ -6,6 +6,8 @@ import { Companion } from './Companion'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SendIcon } from './icons'
 import { VideoCards, VideoPlayer, type Video } from './videos'
+import type { Voice } from './voice'
+import { ModeSwitch, VoicePanel } from './VoiceControls'
 
 /** The treatment notice, short enough to stay on screen under the chat. */
 export const CHAT_DISCLAIMER =
@@ -78,7 +80,7 @@ function SessionTimer({ since }: { since: number }) {
 }
 
 /** Follow the newest message, but hold a crisis block at its top. */
-function useScroll(items: Item[], waiting: number) {
+function useScroll(items: Item[], waiting: number, note: string) {
   const log = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -102,6 +104,11 @@ function useScroll(items: Item[], waiting: number) {
       }
       // Too tall for the space: what is above the messages steps aside
       if (block.offsetHeight > list.clientHeight - fade()) root.setAttribute('data-crowded', '')
+      // A message about the microphone is at the end: show it, and the call buttons above it
+      if (note) {
+        list.scrollTop = list.scrollHeight
+        return
+      }
       list.scrollTop += block.getBoundingClientRect().top - list.getBoundingClientRect().top - fade()
     }
     place()
@@ -116,17 +123,18 @@ function useScroll(items: Item[], waiting: number) {
     const observer = new ResizeObserver(place)
     observer.observe(list)
     return () => observer.disconnect()
-  }, [items, waiting])
+  }, [items, waiting, note])
 
   useEffect(() => () => document.documentElement.removeAttribute('data-crowded'), [])
 
   return log
 }
 
-export function ChatScreen({ chat }: { chat: Chat }) {
+export function ChatScreen({ chat, voice }: { chat: Chat; voice: Voice }) {
   const { items, waiting, status, mood, moods, asking } = useSyncExternalStore(chat.subscribe, chat.get)
+  const spoken = useSyncExternalStore(voice.subscribe, voice.get)
   const [draft, setDraft] = useState('')
-  const log = useScroll(items, waiting)
+  const log = useScroll(items, waiting, spoken.error)
   const [playing, setPlaying] = useState<Video | null>(null)
   // No list of suggestions once a conversation has had a crisis reply
   const recommended = items.some((item) => item.kind === 'crisis')
@@ -182,8 +190,7 @@ export function ChatScreen({ chat }: { chat: Chat }) {
             </div>
           </details>
         )}
-        {/* Until the new chat has voice */}
-        <a className="chat__old" href="/chat" aria-label="Voice: current chat">Voice ↗</a>
+        <ModeSwitch voice={voice} mode={spoken.mode} />
       </div>
 
       <div className="chat__log" ref={log} role="log" aria-label="Conversation" tabIndex={0}>
@@ -193,16 +200,20 @@ export function ChatScreen({ chat }: { chat: Chat }) {
             <span /><span /><span />
           </div>
         )}
+        {/* In the conversation, where it cannot squeeze the messages off a small screen */}
+        {spoken.error && <ErrorMessage message={spoken.error} />}
       </div>
 
-      <form className="composer" onSubmit={send}>
-        <input aria-label="Your message" placeholder="Type your message here..." autoComplete="off"
-          enterKeyHint="send" value={draft} onChange={(event) => setDraft(event.target.value)} />
-        {/* Not taking focus keeps a phone keyboard open after sending */}
-        <button type="submit" aria-label="Send" onMouseDown={(event) => event.preventDefault()}>
-          <SendIcon />
-        </button>
-      </form>
+      {spoken.mode === 'voice' ? <VoicePanel voice={voice} state={spoken} waiting={waiting} /> : (
+        <form className="composer" onSubmit={send}>
+          <input aria-label="Your message" placeholder="Type your message here..." autoComplete="off"
+            enterKeyHint="send" value={draft} onChange={(event) => setDraft(event.target.value)} />
+          {/* Not taking focus keeps a phone keyboard open after sending */}
+          <button type="submit" aria-label="Send" onMouseDown={(event) => event.preventDefault()}>
+            <SendIcon />
+          </button>
+        </form>
+      )}
 
       <p className="chat__disclaimer">{CHAT_DISCLAIMER}</p>
 

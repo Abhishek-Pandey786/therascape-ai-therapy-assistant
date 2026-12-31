@@ -70,14 +70,23 @@ export function createChat(mode: 'demo' | 'user', name: string) {
   let sent = 0 // messages from the user, for the check-in
   let startedAt = 0
   const listeners = new Set<() => void>()
+  // Told of each answer to a message as it arrives: not of history or check-ins
+  const replyListeners = new Set<(reply: Item) => void>()
 
   function set(change: Partial<ChatState>) {
     state = { ...state, ...change }
     listeners.forEach((listener) => listener())
   }
   const item = (kind: Item['kind'], text: string): Item => ({ id: nextId++, kind, text, time: clock() })
-  const add = (kind: Item['kind'], text: string, videos?: Video[]) =>
-    set({ items: [...state.items, { ...item(kind, text), ...(videos?.length ? { videos } : {}) }] })
+  const add = (kind: Item['kind'], text: string, videos?: Video[]) => {
+    const added: Item = { ...item(kind, text), ...(videos?.length ? { videos } : {}) }
+    set({ items: [...state.items, added] })
+    return added
+  }
+  const answer = (kind: Item['kind'], text: string, videos?: Video[]) => {
+    const added = add(kind, text, videos)
+    replyListeners.forEach((listener) => listener(added))
+  }
 
   const greet = () => set({ items: [item('bot', greeting(mode, name)), ...state.items] })
 
@@ -112,6 +121,13 @@ export function createChat(mode: 'demo' | 'user', name: string) {
       listeners.add(listener)
       return () => {
         listeners.delete(listener)
+      }
+    },
+
+    onReply(listener: (reply: Item) => void) {
+      replyListeners.add(listener)
+      return () => {
+        replyListeners.delete(listener)
       }
     },
 
@@ -166,21 +182,21 @@ export function createChat(mode: 'demo' | 'user', name: string) {
         answered()
         if (data.success && data.crisis) {
           // No check-in and no mood entry after a crisis
-          add('crisis', data.response)
+          answer('crisis', data.response)
           set({ mood: '-' })
         } else if (data.success) {
-          add('bot', data.response, data.videos)
+          answer('bot', data.response, data.videos)
           if (sent % 6 === 0) add('bot', CHECK_INS[Math.floor(Math.random() * CHECK_INS.length)])
           set(data.emotion
             ? { mood: data.emotion, moods: [{ emotion: data.emotion, time: clock() }, ...state.moods].slice(0, 5) }
             : { mood: '-' })
         } else {
-          add('error', NOT_PROCESSED)
+          answer('error', NOT_PROCESSED)
           set({ mood: '-' })
         }
       } catch {
         answered()
-        add('error', NOT_REACHED)
+        answer('error', NOT_REACHED)
         set({ mood: '-' })
       }
     },

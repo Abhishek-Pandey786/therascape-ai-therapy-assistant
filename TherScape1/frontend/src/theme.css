@@ -144,7 +144,7 @@ legend { padding: 0; font-weight: 700; }
   border: 1px solid rgb(238 243 236 / 18%); border-radius: var(--radius); background: var(--glass);
   box-shadow: var(--shadow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .chat__head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 0.75rem; padding: 0.3rem 0.9rem;
-  grid-template-areas: 'status timer link' 'mood mood videos';
+  grid-template-areas: 'status timer modes' 'mood mood videos';
   border-bottom: 1px solid rgb(238 243 236 / 14%); font-size: 0.82rem; }
 .chat__status { grid-area: status; margin: 0; }
 .chat__timer { grid-area: timer; font-variant-numeric: tabular-nums; }
@@ -158,7 +158,11 @@ legend { padding: 0; font-weight: 700; }
 .chat__moods h2 { margin: 0; font-size: 0.9rem; }
 .chat__moods ol { margin: 0.25rem 0 0; padding: 0; list-style: none; }
 .chat__moods p { margin: 0.25rem 0 0; }
-.chat__old { grid-area: link; justify-self: end; white-space: nowrap; }
+.chat__modes { grid-area: modes; display: flex; justify-self: end; align-self: start; padding: 2px;
+  border: 1px solid var(--moss); border-radius: 999px; }
+.chat__modes button { min-height: 1.75rem; padding: 0 0.65rem; border: 0; border-radius: 999px; background: none;
+  color: var(--mist); font: inherit; font-weight: 700; cursor: pointer; }
+.chat__modes button[aria-pressed='true'] { background: var(--amber); color: var(--pine); }
 .chat__log { display: flex; flex: 1; flex-direction: column; gap: 0.6rem; min-height: 0; overflow-y: auto;
   overscroll-behavior: contain; padding: 0.9rem 0.7rem 0.4rem;
   /* Messages fade away under the header instead of being sliced by its edge */
@@ -229,6 +233,25 @@ legend { padding: 0; font-weight: 700; }
   border-radius: 50%; background: var(--amber); color: var(--pine); cursor: pointer; }
 .composer button svg { width: 1.4rem; height: 1.4rem; }
 
+/* Voice mode */
+.voice { padding: 0.4rem 0.6rem 0.25rem; }
+.voice__row { display: flex; gap: 0.5rem; }
+.voice__mic { display: flex; flex: 1; align-items: center; justify-content: center; gap: 0.5rem; min-width: 0;
+  min-height: 3rem; padding: 0.25rem 0.75rem; border: 2px solid var(--amber); border-radius: 999px;
+  background: var(--amber); color: var(--pine); font: inherit; font-weight: 800; line-height: 1.2; cursor: pointer;
+  /* Holding it must not select text, scroll or open a menu */
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.voice__mic svg { flex-shrink: 0; width: 1.4rem; height: 1.4rem; }
+.voice__mic--listening { border-color: var(--alert); background: var(--alert-bg); color: var(--mist);
+  animation: listening 1.4s ease-out infinite; }
+@keyframes listening { from { box-shadow: 0 0 0 0 rgb(255 138 128 / 65%); } to { box-shadow: 0 0 0 0.55rem rgb(255 138 128 / 0%); } }
+.voice__mic[aria-disabled='true'] { border-color: var(--moss); background: var(--field); color: var(--mist); cursor: default; }
+.voice__voices { width: 7.5rem; min-width: 0; border: 1px solid var(--moss); border-radius: 999px; padding: 0 0.5rem;
+  background: var(--field); color: var(--mist); font: inherit; font-size: 0.8rem; }
+.voice__type { display: none; flex-shrink: 0; padding: 0 0.8rem; border: 1px solid var(--moss); border-radius: 999px;
+  background: var(--field); color: var(--mist); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.voice__note { margin: 0.25rem 0 0; color: var(--soft); font-size: 0.7rem; line-height: 1.35; text-align: center; }
+
 /* The crisis reply: solid, and it never moves */
 .crisis, .crisis * { animation: none !important; transition: none !important; }
 .crisis { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.55rem 0.65rem; border: 2px solid var(--alert);
@@ -251,6 +274,13 @@ legend { padding: 0; font-weight: 700; }
 /* and the panel gives up its spare edges */
 :root[data-typing] .shell--chat .page { padding-top: 0; }
 :root[data-typing] .composer { padding-block: 0.25rem; }
+/* A crisis reply that is short of room also gets the voice panel's spare space */
+:root[data-crowded] .voice, :root[data-crowded] .composer { padding-block: 0.2rem; }
+:root[data-crowded] .composer input:not([type='radio']) { min-height: 2.6rem; padding-block: 0.3rem; }
+:root[data-crowded] .composer button { width: 2.6rem; height: 2.6rem; }
+:root[data-crowded] .voice__mic { min-height: 2.6rem; }
+:root[data-crowded] .voice__note, :root[data-crowded] .voice__voices { display: none; }
+:root[data-crowded] .voice__type { display: block; }
 :root[data-typing] .chat__log { padding-bottom: 0.15rem; }
 
 /* Phones: the panel runs edge to edge */
@@ -319,7 +349,8 @@ legend { padding: 0; font-weight: 700; }
 @media (min-width: 800px) {
   .page { padding: 2rem; }
   .chat__head { grid-template-columns: minmax(0, 1fr) auto auto auto auto; align-items: center;
-    grid-template-areas: 'status mood videos timer link'; }
+    grid-template-areas: 'status mood videos timer modes'; }
+  .voice__voices { width: 13rem; }
   .forest__moon { right: 9%; top: 20%; width: 5rem; height: 5rem; }
 }
 
@@ -329,7 +360,9 @@ legend { padding: 0; font-weight: 700; }
   .shell:not(.shell--chat) .scroll { overflow: visible; }
 }
 @media (max-height: 500px) {
-  .chat__head { display: none; }
+  /* Only the Text/Voice switch stays */
+  .chat__head { display: flex; justify-content: flex-end; }
+  .chat__head > :not(.chat__modes) { display: none; }
 }
 
 /* The pause button. Keep in step with the reduced-motion rules below */

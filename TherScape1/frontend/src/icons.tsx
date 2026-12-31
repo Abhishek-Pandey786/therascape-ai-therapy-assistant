@@ -25,4 +25,7 @@ export const HelpIcon = () => (
 )
 export const PauseIcon = () => <Icon><path d="M9 6v12M15 6v12" /></Icon>
 export const PlayIcon = () => <Icon><path d="M8 5l11 7-11 7z" /></Icon>
+export const MicIcon = () => (
+  <Icon><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></Icon>
+)
 export const SendIcon = () => <Icon><path d="M4 12l16-8-6 16-3-6z" /><path d="M11 14l9-10" /></Icon>
