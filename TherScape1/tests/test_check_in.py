@@ -1,0 +1,61 @@
+"""The periodic check-in in the chat page, run in a real browser.
+
+Skipped unless Playwright is installed (pip install playwright) with a browser:
+its own Chromium (playwright install chromium) or Microsoft Edge.
+"""
+from pathlib import Path
+
+import pytest
+
+sync_api = pytest.importorskip('playwright.sync_api')
+
+MAIN_JS = Path(__file__).parents[1] / 'app' / 'static' / 'js' / 'main.js'
+PAGE = """<div id="chatMessages"></div>
+<form id="chatForm"><input id="userMessage"></form>"""
+
+
+@pytest.fixture
+def no_network():
+    """Replaces the socket block: Playwright needs a local socket to start."""
+
+
+def launch(playwright):
+    for options in ({}, {'channel': 'msedge'}):
+        try:
+            return playwright.chromium.launch(**options)
+        except sync_api.Error:
+            pass
+    pytest.skip('no browser for Playwright')
+
+
+def send_sixth_message(reply):
+    with sync_api.sync_playwright() as playwright:
+        browser = launch(playwright)
+        page = browser.new_page()
+        page.set_content(PAGE)
+        page.add_script_tag(path=str(MAIN_JS))
+        page.evaluate("""reply => {
+            window.fetch = async () => ({ json: async () => reply });
+            userMessageCount = 5;
+            initializeChat();
+        }""", reply)
+        page.fill('#userMessage', 'sixth message')
+        page.press('#userMessage', 'Enter')
+        page.wait_for_timeout(3500)
+        messages = page.eval_on_selector_all(
+            '#chatMessages p:not(.crisis-calls)', 'ps => ps.map(p => p.textContent)')
+        browser.close()
+    return messages
+
+
+def test_the_check_in_follows_the_reply():
+    messages = send_sixth_message({'success': True, 'response': 'the reply'})
+
+    assert messages[:2] == ['sixth message', 'the reply']
+    assert len(messages) == 3
+
+
+def test_no_check_in_after_a_crisis_reply():
+    messages = send_sixth_message({'success': True, 'crisis': True, 'response': 'helplines'})
+
+    assert messages == ['sixth message', 'helplines']

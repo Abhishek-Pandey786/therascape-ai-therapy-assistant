@@ -109,6 +109,16 @@ function insertPersonalizedWelcome() {
     }
 }
 
+// Set while adding a bot message that must not be read out
+let silentMessage = false;
+
+// Every 6th message, after its reply has appeared
+function addCheckInIfDue() {
+    if (userMessageCount > 0 && userMessageCount % 6 === 0) {
+        insertCheckInMessage();
+    }
+}
+
 function insertCheckInMessage() {
     const checkIns = [
         "Just checking in—how are you feeling right now? Would you like to take a short break or continue?",
@@ -116,7 +126,10 @@ function insertCheckInMessage() {
         "If you need a moment, that's perfectly fine. Would you like to share how you're feeling at this point?"
     ];
     const msg = checkIns[Math.floor(Math.random() * checkIns.length)];
+    // Speaking it would cut off the reply that is being read out
+    silentMessage = true;
     addMessageToChat('bot', msg);
+    silentMessage = false;
 }
 
 // Clear any cached user data and get fresh data from landing page
@@ -435,10 +448,7 @@ function initializeChat() {
         addMessageToChat('user', message);
         userMessageInput.value = '';
         userMessageCount++;
-        // Periodic check-in every 6 user messages
-        if (userMessageCount > 0 && userMessageCount % 6 === 0) {
-            setTimeout(() => insertCheckInMessage(), 1200);
-        }            // Show typing indicator and delay before bot response
+            // Show typing indicator and delay before bot response
             showTypingIndicator();
             updateRobotStatus("Processing your message...");
             
@@ -468,6 +478,7 @@ function initializeChat() {
                 // Check if video recommendations are included
                 const videos = data.videos || [];
                 addMessageToChat('bot', data.response, data.emotion, videos);
+                addCheckInIfDue();
                 
                 if (data.emotion) {
                     updateMoodChart(data.emotion);
@@ -612,9 +623,11 @@ function addMessageToChat(sender, message, emotion = null) {
         }
         
         // Always speak bot responses (regardless of input method)
-        setTimeout(() => {
-            speakResponse(message);
-        }, 500); // Small delay to allow message to appear first
+        if (!silentMessage) {
+            setTimeout(() => {
+                speakResponse(message);
+            }, 500); // Small delay to allow message to appear first
+        }
     }
     
     messageDiv.style.animation = 'fadeInUp 0.3s ease-out';
@@ -1366,11 +1379,6 @@ async function processSpeechInput(transcript) {
             addMessageToChat('user', transcript);
             userMessageCount++;
             
-            // Periodic check-in every 6 user messages
-            if (userMessageCount > 0 && userMessageCount % 6 === 0) {
-                setTimeout(() => insertCheckInMessage(), 1200);
-            }
-            
             // Show typing indicator
             showTypingIndicator();
             updateRobotStatus("Processing your message...");
@@ -1412,6 +1420,7 @@ async function getBotResponseWithVoice(userMessage) {
         } else if (data.success) {
             // Add bot message to chat
             addMessageToChat('bot', data.response, data.emotion);
+            addCheckInIfDue();
             
             if (data.emotion) {
                 updateMoodChart(data.emotion);
