@@ -101,17 +101,20 @@ export function App() {
         <main className="scroll" ref={page} tabIndex={-1}>
           <div className="page">
             {leaveError && <ErrorMessage message={leaveError} />}
-            <Routes>
-              <Route index element={session && <Navigate to={session.mode === 'none' ? '/welcome' : '/chat'} replace />} />
-              <Route path="/welcome" element={<Welcome />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/login" element={<Login onSessionChange={refresh} />} />
-              <Route path="/demo" element={<Demo onSessionChange={refresh} />} />
-              {SCREENS.map(({ path, Page }) => (
-                <Route key={path} path={path} element={<Page signedOut={session?.mode === 'none'} />} />
-              ))}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            {/* Keyed, so every screen makes its entrance */}
+            <div key={pathname} className="screen">
+              <Routes>
+                <Route index element={session && <Navigate to={session.mode === 'none' ? '/welcome' : '/chat'} replace />} />
+                <Route path="/welcome" element={<Welcome />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/login" element={<Login onSessionChange={refresh} />} />
+                <Route path="/demo" element={<Demo onSessionChange={refresh} />} />
+                {SCREENS.map(({ path, Page }) => (
+                  <Route key={path} path={path} element={<Page signedOut={session?.mode === 'none'} />} />
+                ))}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </div>
           </div>
         </main>
         {signedIn && <Dock />}

@@ -37,5 +37,6 @@ describe('theme', () => {
 
   it('stops all motion when reduced motion is asked for', () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce\)[^}]*animation: none !important/)
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*\.forest \* \{ translate: none !important/)
   })
 })

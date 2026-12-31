@@ -1,5 +1,5 @@
-import { cleanup, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MIDDLE_TREES, middleGround, NEAR_TREES, nearGround, UNDERGROWTH } from './forest'
 import { ForestBackground } from './ForestBackground'
 
@@ -26,6 +26,20 @@ describe('forest', () => {
 
     expect(heights.size).toBeGreaterThan(MIDDLE_TREES.length / 2)
     expect(gaps.size).toBeGreaterThan(MIDDLE_TREES.length / 2)
+  })
+
+  it('follows the mouse, but not a finger', () => {
+    vi.stubGlobal('requestAnimationFrame', (draw: () => void) => (draw(), 1))
+    const { container } = render(<ForestBackground />)
+    const forest = container.querySelector<HTMLElement>('.forest')!
+
+    fireEvent.pointerMove(window, { pointerType: 'touch', clientX: 0, clientY: 0 })
+    expect(forest.style.getPropertyValue('--px')).toBe('')
+
+    fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: innerWidth, clientY: 0 })
+    expect(forest.style.getPropertyValue('--px')).toBe('1.000')
+    expect(forest.style.getPropertyValue('--py')).toBe('-1.000')
+    vi.unstubAllGlobals()
   })
 
   it('has a moon and a few stars, hidden from screen readers', () => {

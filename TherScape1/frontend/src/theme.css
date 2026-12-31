@@ -34,7 +34,8 @@ a { color: var(--mint); font-weight: 700; }
 /* Forest background: sits behind everything and never carries text */
 .forest { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
   background: linear-gradient(#0b2233 0%, #1d4a4a 45%, #8fb59a 100%); }
-.forest svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* A little wider than the window, so swaying and parallax never show an edge */
+.forest svg { position: absolute; top: 0; left: -2%; width: 104%; height: 100%; }
 .forest__star { position: absolute; border-radius: 50%; background: var(--mist); opacity: 0.55; }
 /* Below the card on phones, up in the sky on wider screens */
 .forest__moon { position: absolute; right: 12%; top: 54%; width: 3.5rem; height: 3.5rem; border-radius: 50%;
@@ -42,8 +43,16 @@ a { color: var(--mint); font-weight: 700; }
   box-shadow: 0 0 1.5rem 0.4rem rgb(255 253 242 / 30%), 0 0 5rem 2rem rgb(255 253 242 / 10%); }
 .forest__mist { position: absolute; left: -10%; right: -10%; bottom: 8%; height: 18%;
   background: linear-gradient(transparent, rgb(238 243 236 / 28%), transparent);
-  animation: drift 40s ease-in-out infinite alternate; }
-.forest .forest__near { animation: sway 14s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+  animation: drift 34s ease-in-out infinite alternate; }
+.forest__mist--high { bottom: 22%; height: 11%; opacity: 0.6; animation-duration: 52s; animation-direction: alternate-reverse; }
+.forest svg { transform-origin: 50% 100%; }
+.forest__middle { --lean: 0.3deg; animation: sway 19s ease-in-out infinite alternate-reverse; }
+.forest__near { --lean: 0.7deg; animation: sway 13s ease-in-out infinite alternate; }
+/* Mouse parallax: nearer layers move further. --px and --py are set by ForestBackground */
+.forest svg, .forest__star, .forest__moon { transition: translate 0.9s ease-out; }
+.forest__middle { translate: calc(var(--px, 0) * -4px) 0; }
+.forest__near { translate: calc(var(--px, 0) * -10px) 0; }
+.forest__star, .forest__moon { translate: calc(var(--px, 0) * 6px) calc(var(--py, 0) * 4px); }
 .forest__firefly { position: absolute; width: 6px; height: 6px; border-radius: 50%;
   background: var(--amber); box-shadow: 0 0 12px 4px rgb(232 180 90 / 55%);
   animation: float 11s ease-in-out infinite alternate; }
@@ -51,8 +60,8 @@ a { color: var(--mint); font-weight: 700; }
 .forest::after { content: ''; position: absolute; inset: 0; opacity: 0.12; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
-@keyframes drift { from { transform: translateX(-3%); } to { transform: translateX(3%); } }
-@keyframes sway { from { transform: skewX(-0.5deg); } to { transform: skewX(0.5deg); } }
+@keyframes drift { from { transform: translateX(-6%); } to { transform: translateX(6%); } }
+@keyframes sway { from { transform: skewX(calc(-1 * var(--lean))); } to { transform: skewX(var(--lean)); } }
 @keyframes float { from { transform: translate(0, 0); opacity: 0.2; } to { transform: translate(24px, -46px); opacity: 1; } }
 
 /* Layout: phone first */
@@ -75,7 +84,11 @@ a { color: var(--mint); font-weight: 700; }
 .page { max-width: 44rem; margin: 0 auto; padding: 1rem; }
 .card { background: var(--glass); border: 1px solid rgb(238 243 236 / 18%); border-radius: var(--radius);
   box-shadow: var(--shadow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  padding: 1.5rem; animation: rise 0.35s ease-out; }
+  padding: 1.5rem; animation: rise 0.45s ease-out backwards; }
+/* Cards arrive one after another */
+.card:nth-child(2) { animation-delay: 0.07s; }
+.card:nth-child(3) { animation-delay: 0.14s; }
+.card:nth-child(n + 4) { animation-delay: 0.21s; }
 .card p:last-child { margin-bottom: 0; }
 .muted { color: var(--soft); }
 
@@ -116,7 +129,19 @@ legend { padding: 0; font-weight: 700; }
   font-size: 1.2rem; font-weight: 800; }
 .disclaimer { color: var(--soft); font-size: 0.9rem; }
 .fallback { max-width: 44rem; margin: 0 auto; padding: 1rem; }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.screen { animation: enter 0.35s ease-out; }
+@keyframes enter { from { transform: translateX(14px); } }
+
+/* Hover and press */
+.button, .calls a, .topbar__who a, .topbar__who button, .dock a {
+  transition: translate 0.15s, scale 0.15s, filter 0.15s, color 0.25s; }
+@media (hover: hover) {
+  .button:hover, .calls a:hover, .topbar__who a:hover, .topbar__who button:hover { translate: 0 -1px; filter: brightness(1.1); }
+  .dock a:not(.active):hover { color: var(--amber); }
+}
+.button:active, .calls a:active, .topbar__who a:active, .topbar__who button:active, .dock a:active {
+  scale: 0.97; translate: 0; }
 
 /* The dock has its own row under the scrolling page, so it cannot cover anything */
 .dock { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); justify-self: center;
@@ -127,7 +152,7 @@ legend { padding: 0; font-weight: 700; }
 .dock a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 0.1rem; min-height: var(--bar); border-radius: 999px; color: var(--mist); font-size: 0.75rem;
   white-space: nowrap; text-decoration: none; }
-.dock a.active { color: var(--pine); transition: color 0.25s; }
+.dock a.active { color: var(--pine); }
 .dock svg { width: 1.45rem; height: 1.45rem; }
 
 @media (min-width: 800px) {
@@ -143,4 +168,5 @@ legend { padding: 0; font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .forest * { translate: none !important; } /* parallax */
 }
