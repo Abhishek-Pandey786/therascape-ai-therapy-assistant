@@ -1,4 +1,7 @@
-import { Navigate, NavLink, Route, Routes } from 'react-router'
+import { useState } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router'
+import { Demo, Login, Register, Welcome } from './account'
+import { ErrorMessage, post } from './api'
 import { ForestBackground } from './ForestBackground'
 import { CalmIcon, ChatIcon, HelpIcon, MoodIcon } from './icons'
 import { CalmPage, ChatPage, HelpPage, MoodPage } from './pages'
@@ -13,14 +16,42 @@ const SCREENS = [
   { path: '/help', label: 'Help', Icon: HelpIcon, Page: HelpPage },
 ]
 
-function who(session: Session | null) {
-  if (!session) return ''
-  if (session.mode === 'none') return 'Not signed in'
-  return session.mode === 'demo' ? `${session.name} · Demo, not saved` : session.name
+const CONFIRM_LOGOUT =
+  'Log out? Your saved moods stay in your account, but this conversation will be cleared.'
+
+/** Name and "not saved" label, with the way out. */
+function Account({ session, onLeave }: { session: Session | null; onLeave: () => void }) {
+  if (!session) return null
+  if (session.mode === 'none') {
+    return (
+      <div className="topbar__who">
+        <span>Not signed in</span>
+        <Link to="/welcome">Sign in</Link>
+      </div>
+    )
+  }
+  const demo = session.mode === 'demo'
+  return (
+    <div className="topbar__who">
+      <span>{demo ? `${session.name} · Demo, not saved` : session.name}</span>
+      <button type="button" onClick={onLeave}>{demo ? 'Exit Demo' : 'Log out'}</button>
+    </div>
+  )
 }
 
 export function App() {
-  const session = useSession()
+  const [session, refresh] = useSession()
+  const navigate = useNavigate()
+  const [leaveError, setLeaveError] = useState('')
+
+  async function leave() {
+    if (session?.mode === 'user' && !window.confirm(CONFIRM_LOGOUT)) return
+    const failed = await post('/api/logout')
+    setLeaveError(failed ?? '')
+    if (failed) return
+    await refresh()
+    navigate('/welcome')
+  }
 
   return (
     <>
@@ -28,16 +59,22 @@ export function App() {
       <div className="shell">
         <header className="topbar">
           <strong>TheraScape</strong>
-          <span className="topbar__who">{who(session)}</span>
+          <Account session={session} onLeave={leave} />
         </header>
         {/* The whole app is a demo, so this shows on every screen for everyone */}
         <p className="notice" role="note">{DEMO_NOTICE}</p>
         <main className="page">
+          {leaveError && <ErrorMessage message={leaveError} />}
           <Routes>
+            <Route index element={session && <Navigate to={session.mode === 'none' ? '/welcome' : '/chat'} replace />} />
+            <Route path="/welcome" element={<Welcome />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/login" element={<Login onSessionChange={refresh} />} />
+            <Route path="/demo" element={<Demo onSessionChange={refresh} />} />
             {SCREENS.map(({ path, Page }) => (
-              <Route key={path} path={path} element={<Page />} />
+              <Route key={path} path={path} element={<Page signedOut={session?.mode === 'none'} />} />
             ))}
-            <Route path="*" element={<Navigate to="/chat" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
         <nav className="nav" aria-label="Main">

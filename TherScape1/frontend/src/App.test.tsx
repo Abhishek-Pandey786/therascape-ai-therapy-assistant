@@ -31,10 +31,12 @@ describe('navigation', () => {
     }
   })
 
-  it('sends an unknown address to the chat screen', () => {
-    open('/nowhere')
+  it.each([
+    ['none', 'Welcome to TheraScape'], ['demo', 'Chat'], ['user', 'Chat'],
+  ] as const)('starts a visitor in mode "%s" on the right screen', async (mode, title) => {
+    open('/nowhere', { mode, name: 'Sam' })
 
-    expect(heading()).toBe('Chat')
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(title)
   })
 })
 

@@ -1,6 +1,7 @@
 // Placeholders until each screen is built. Links to the current pages are
 // plain anchors, so the browser leaves the new app.
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { HelpContent } from './Helplines'
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -12,13 +13,15 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-export const ChatPage = () => (
+export const ChatPage = ({ signedOut }: { signedOut?: boolean }) => (
   <Card title="Chat">
     <p className="muted">The new chat screen is not built yet.</p>
     <p><a href="/chat">Open the current chat</a></p>
-    <p className="muted">
-      Not signed in yet? <a href="/auth">Sign in</a> or <a href="/demo">try the demo</a>.
-    </p>
+    {signedOut && (
+      <p className="muted">
+        Not signed in yet? <Link to="/login">Log in</Link> or <Link to="/demo">try the demo</Link>.
+      </p>
+    )}
   </Card>
 )
 

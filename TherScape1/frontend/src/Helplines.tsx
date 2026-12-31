@@ -108,6 +108,9 @@ function HelplineCard({ name, calls, email, website, about }: Card) {
   )
 }
 
+export const DISCLAIMER =
+  "TheraScape is not a replacement for professional mental health treatment. If you're experiencing a crisis, please contact a mental health professional or helpline."
+
 export function HelpContent() {
   return (
     <div className="help">
@@ -141,7 +144,7 @@ export function HelpContent() {
       </section>
 
       <section className="card disclaimer">
-        <p>TheraScape is not a replacement for professional mental health treatment. If you're experiencing a crisis, please contact a mental health professional or helpline.</p>
+        <p>{DISCLAIMER}</p>
       </section>
     </div>
   )
