@@ -13,15 +13,9 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-export const ChatPage = ({ signedOut }: { signedOut?: boolean }) => (
+export const ChatSignedOut = () => (
   <Card title="Chat">
-    <p className="muted">The new chat screen is not built yet.</p>
-    <p><a href="/chat">Open the current chat</a></p>
-    {signedOut && (
-      <p className="muted">
-        Not signed in yet? <Link to="/login">Log in</Link> or <Link to="/demo">try the demo</Link>.
-      </p>
-    )}
+    <p><Link to="/login">Log in</Link> or <Link to="/demo">try the demo</Link> to start chatting.</p>
   </Card>
 )
 

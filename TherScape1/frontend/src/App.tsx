@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { Demo, Login, Register, Welcome } from './account'
 import { ErrorMessage, post } from './api'
+import { ChatScreen } from './Chat'
+import { createChat } from './chatStore'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ForestBackground } from './ForestBackground'
 import { CalmIcon, ChatIcon, HelpIcon, MoodIcon } from './icons'
 import { MotionToggle } from './motion'
-import { CalmPage, ChatPage, HelpPage, MoodPage } from './pages'
+import { CalmPage, ChatSignedOut, HelpPage, MoodPage } from './pages'
 import { useSession, type Session } from './session'
+import { useVisibleHeight } from './useVisibleHeight'
 
 export const DEMO_NOTICE = 'Demo only. Use made-up messages, not personal information.'
 
 const SCREENS = [
-  { path: '/chat', label: 'Chat', Icon: ChatIcon, Page: ChatPage },
+  { path: '/chat', label: 'Chat', Icon: ChatIcon, Page: null }, // needs the conversation; see below
   { path: '/mood', label: 'Mood', Icon: MoodIcon, Page: MoodPage },
   { path: '/calm', label: 'Calm Zone', Icon: CalmIcon, Page: CalmPage },
   { path: '/help', label: 'Help', Icon: HelpIcon, Page: HelpPage },
@@ -80,6 +83,13 @@ export function App() {
 
   const [asking, setAsking] = useState(false)
 
+  // One conversation per signed-in visit: logging out or changing who is using
+  // the app starts another, and late replies to the old one go nowhere
+  const mode = session?.mode
+  const name = session?.name ?? ''
+  const chat = useMemo(() => (mode === 'demo' || mode === 'user' ? createChat(mode, name) : null), [mode, name])
+  useVisibleHeight()
+
   async function leave() {
     setAsking(false)
     const failed = await post('/api/logout')
@@ -94,7 +104,7 @@ export function App() {
   return (
     <>
       <ForestBackground />
-      <div className="shell">
+      <div className={chat && pathname === '/chat' ? 'shell shell--chat' : 'shell'}>
         <header className="topbar">
           <div className="topbar__brand">
             <strong>TheraScape</strong>
@@ -116,9 +126,8 @@ export function App() {
                 <Route path="/register" element={<Register />} />
                 <Route path="/login" element={<Login onSessionChange={refresh} />} />
                 <Route path="/demo" element={<Demo onSessionChange={refresh} />} />
-                {SCREENS.map(({ path, Page }) => (
-                  <Route key={path} path={path} element={<Page signedOut={session?.mode === 'none'} />} />
-                ))}
+              <Route path="/chat" element={session && (chat ? <ChatScreen chat={chat} /> : <ChatSignedOut />)} />
+              {SCREENS.map(({ path, Page }) => Page && <Route key={path} path={path} element={<Page />} />)}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </div>

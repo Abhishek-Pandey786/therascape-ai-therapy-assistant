@@ -26,13 +26,19 @@ function contrast(a: number[], b: number[]) {
 describe('theme', () => {
   it.each([
     ['mist', 'pine'], ['amber', 'pine'], ['pine', 'amber'], ['mist', 'banner'],
-    ['mist', 'field'], ['mist', 'alert-bg'], ['amber', 'alert-bg'],
+    ['mist', 'field'], ['mist', 'alert-bg'], ['amber', 'alert-bg'], ['mist', 'moss'], ['soft', 'moss'],
+    ['soft', 'pine'],
   ])('%s on %s is readable (WCAG AA)', (text, background) => {
     expect(contrast(colour(text), colour(background))).toBeGreaterThanOrEqual(4.5)
   })
 
   it.each(['mist', 'soft', 'mint', 'amber'])('%s text on glass is readable over pure white (WCAG AA)', (text) => {
     expect(contrast(colour(text), glassOverWhite())).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('never animates the crisis block', () => {
+    expect(css).toMatch(/\.crisis, \.crisis \* \{ animation: none !important; transition: none !important; \}/)
+    expect(css).toMatch(/\.shell--chat \.screen \{[^}]*animation: none/) // nor what it sits in
   })
 
   it('stops all motion when reduced motion is asked for', () => {
