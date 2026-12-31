@@ -31,6 +31,13 @@ CRISIS_MESSAGES = [
     "I overdosed last night",
     "I swallowed too many pills",
     "HELP, I WANT   TO DIE",
+    "i feel like punching myself",
+    "I want to hit myself",
+    "I keep slapping myself when I get things wrong",
+    "im going to starve myself",
+    "I have an urge to scratch myself until it bleeds",
+    "feel like choking myself",
+    "I can't stop banging my head against the wall",
 ]
 
 ORDINARY_MESSAGES = [
@@ -44,6 +51,10 @@ ORDINARY_MESSAGES = [
     "My phone died",
     "I want to diet this month",
     "There is no point in this meeting",
+    "I feel like punching the wall clock in my game",
+    "I keep beating myself up about the exam",
+    "I feel like hitting the gym by myself",
+    "My brother hit me",
 ]
 
 
@@ -352,3 +363,18 @@ def test_the_key_is_never_logged(client, monkeypatch, capsys):
 
     output = capsys.readouterr()
     assert secret not in output.out + output.err
+
+
+def test_urge_to_self_harm_saves_no_mood(client, monkeypatch):
+    forbid_ai(monkeypatch)
+
+    def boom(*args, **kwargs):
+        raise AssertionError("a mood was saved for a crisis message")
+
+    monkeypatch.setattr(routes.mood_tracking_service, "save_mood", boom)
+    monkeypatch.setattr(routes, "store_mood_data", boom)
+
+    data = client.post("/chat", json={"message": "i feel like punching myself"}).get_json()
+
+    assert data["crisis"] is True
+    assert data["videos"] == []

@@ -1,209 +1,99 @@
-# Enhanced mood tracking service to communicate with Java backend
+"""Mood history for logged-in users. Only labels are sent, never what the user wrote."""
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+
 import requests
-import os
 from flask import session
-from typing import Dict, List, Optional
-from datetime import datetime, timedelta
+
+from app.services.backend import api_url
 
 # Short, so a slow backend cannot hold up a chat reply
 CHAT_BACKEND_TIMEOUT = 2
+HISTORY_TIMEOUT = 5
+MOODS = {'happy', 'sad', 'anxious', 'angry', 'stressed', 'depressed',
+         'neutral', 'frustrated', 'lonely', 'overwhelmed'}
+
+
+def _when(entry):
+    return datetime.fromisoformat(entry['createdAt'].replace('Z', '+00:00'))
+
+
+def _average(entries):
+    values = [entry['intensity'] for entry in entries if entry.get('intensity') is not None]
+    return round(sum(values) / len(values), 1) if values else 'N/A'
+
 
 class MoodTrackingService:
-    def __init__(self):
-        self.java_backend_url = os.getenv('JAVA_BACKEND_URL', 'http://localhost:8080')
-        self.api_base = f"{self.java_backend_url}/api"
-    
-    def store_mood_analysis(self, text: str, mood_data: Dict, user_id: Optional[int] = None) -> Dict:
-        """Store mood analysis data in Java backend"""
+    def can_save(self):
+        """Only real accounts. Demo sessions are never saved."""
+        return bool(session.get('jwt_token')) and session.get('demoMode') != 'true'
+
+    def save_mood(self, mood, source, intensity=None):
+        if not self.can_save():
+            return False
+        label = str(mood).lower()
+        body = {'mood': label if label in MOODS else 'neutral', 'source': source}
+        if intensity is not None:
+            body['intensity'] = intensity
         try:
-            token = session.get('jwt_token')
-            headers = {'Content-Type': 'application/json'}
-            if token:
-                headers['Authorization'] = f'Bearer {token}'
-            
-            request_data = {
-                'text': text,
-                'intensity': mood_data.get('intensity', 5),
-                'preferences': mood_data.get('preferences', {}),
-                'userId': user_id or session.get('user_data', {}).get('id'),
-                'sessionId': session.get('session_id')
-            }
-            
-            response = requests.post(
-                f"{self.api_base}/mood/analyze",
-                json=request_data,
-                headers=headers,
-                timeout=CHAT_BACKEND_TIMEOUT
-            )
-            
-            if response.status_code == 200:
-                return {
-                    'success': True,
-                    'analysis': response.json(),
-                    'message': 'Mood analysis stored successfully'
-                }
-            else:
-                return {
-                    'success': False,
-                    'message': f'Failed to store mood analysis: {response.status_code}'
-                }
-        except requests.RequestException as e:
-            return {
-                'success': False,
-                'message': f'Connection error: {str(e)}'
-            }
-    
-    def get_user_mood_history(self, user_id: Optional[int] = None, days: int = 7) -> List[Dict]:
-        """Get user's mood history from Java backend"""
-        try:
-            token = session.get('jwt_token')
-            if not token:
-                return []
-            
-            target_user_id = user_id or session.get('user_data', {}).get('id')
-            if not target_user_id:
-                return []
-            
-            headers = {'Authorization': f'Bearer {token}'}
-            
-            response = requests.get(
-                f"{self.api_base}/mood/history/{target_user_id}",
-                headers=headers,
-                timeout=10
-            )
-            
-            if response.status_code == 200:
-                return response.json()
+            response = requests.post(api_url('/api/moods'), json=body, headers=self._headers(),
+                                     timeout=CHAT_BACKEND_TIMEOUT)
+            return response.status_code == 201
+        except requests.RequestException as error:
+            print(f"Mood not saved: {type(error).__name__}")
+            return False
+
+    def get_user_mood_history(self, limit=30):
+        """Newest first. Empty for demo users and when the backend is unavailable."""
+        if not self.can_save():
             return []
-        except requests.RequestException:
-            return []
-    
-    def get_user_mood_trends(self, user_id: Optional[int] = None) -> Dict:
-        """Get user's mood trends and analytics from Java backend"""
         try:
-            token = session.get('jwt_token')
-            if not token:
-                return {}
-            
-            target_user_id = user_id or session.get('user_data', {}).get('id')
-            if not target_user_id:
-                return {}
-            
-            headers = {'Authorization': f'Bearer {token}'}
-            
-            response = requests.get(
-                f"{self.api_base}/mood/trends/{target_user_id}",
-                headers=headers,
-                timeout=10
-            )
-            
-            if response.status_code == 200:
-                return response.json()
+            response = requests.get(api_url('/api/moods'), params={'limit': limit},
+                                    headers=self._headers(), timeout=HISTORY_TIMEOUT)
+            return response.json() if response.status_code == 200 else []
+        except requests.RequestException as error:
+            print(f"Mood history not loaded: {type(error).__name__}")
+            return []
+
+    def get_user_mood_trends(self, history):
+        if not history:
             return {}
-        except requests.RequestException:
-            return {}
-    
-    def format_mood_history_for_chart(self, mood_history: List[Dict]) -> Dict:
-        """Format mood history data for frontend charts"""
-        if not mood_history:
-            return {
-                'labels': [],
-                'datasets': [{
-                    'label': 'Mood Intensity',
-                    'data': [],
-                    'borderColor': 'rgb(75, 192, 192)',
-                    'backgroundColor': 'rgba(75, 192, 192, 0.2)'
-                }]
-            }
-        
-        # Sort by date
-        sorted_history = sorted(mood_history, key=lambda x: x.get('date', ''))
-        
-        labels = []
-        intensity_data = []
-        mood_colors = {
-            'happy': '#4CAF50',
-            'calm': '#2196F3',
-            'neutral': '#9E9E9E',
-            'anxious': '#FF9800',
-            'sad': '#607D8B',
-            'angry': '#F44336',
-            'stressed': '#795548'
-        }
-        
-        for entry in sorted_history[-7:]:  # Last 7 entries
-            date_str = entry.get('date', '')
-            if isinstance(date_str, str):
-                try:
-                    date_obj = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
-                    labels.append(date_obj.strftime('%m/%d'))
-                except:
-                    labels.append(date_str)
-            else:
-                labels.append(str(date_str))
-            
-            intensity_data.append(entry.get('intensity', 5))
-        
+        week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+        counts = Counter(entry['mood'] for entry in history)
         return {
-            'labels': labels,
+            'averageIntensity': _average(history),
+            'weeklyAverage': _average([e for e in history if _when(e) >= week_ago]),
+            'mostCommonMood': counts.most_common(1)[0][0],
+            'moodDistribution': dict(counts),
+        }
+
+    def format_mood_history_for_chart(self, history):
+        rated = [entry for entry in history if entry.get('intensity') is not None]
+        latest = list(reversed(rated[:7]))
+        return {
+            'labels': [_when(entry).strftime('%m/%d') for entry in latest],
             'datasets': [{
                 'label': 'Mood Intensity',
-                'data': intensity_data,
+                'data': [entry['intensity'] for entry in latest],
                 'borderColor': 'rgb(75, 192, 192)',
                 'backgroundColor': 'rgba(75, 192, 192, 0.2)',
                 'tension': 0.1
             }]
         }
-    
-    def format_mood_trends_for_dashboard(self, trends: Dict) -> Dict:
-        """Format mood trends for dashboard display"""
-        if not trends:
-            return {
-                'averageIntensity': 'N/A',
-                'mostCommonMood': 'N/A',
-                'improvementTrend': 'N/A',
-                'weeklyAverage': 'N/A',
-                'moodDistribution': {}
-            }
-        
-        # Format numbers
-        avg_intensity = trends.get('averageIntensity')
-        if isinstance(avg_intensity, (int, float)):
-            trends['averageIntensity'] = round(avg_intensity, 1)
-        
-        weekly_avg = trends.get('weeklyAverage')
-        if isinstance(weekly_avg, (int, float)):
-            trends['weeklyAverage'] = round(weekly_avg, 1)
-        
-        return trends
-    
-    def detect_concerning_patterns(self, mood_history: List[Dict], trends: Dict) -> List[str]:
-        """Detect concerning patterns in mood data"""
+
+    def detect_concerning_patterns(self, history, trends):
         concerns = []
-        
-        if not mood_history or not trends:
-            return concerns
-        
-        # Check for consistently low mood
-        recent_entries = mood_history[-5:] if len(mood_history) >= 5 else mood_history
-        low_mood_count = sum(1 for entry in recent_entries if entry.get('intensity', 5) <= 3)
-        
-        if low_mood_count >= 3:
+        recent = history[:5]
+        low = [e for e in recent if e.get('intensity') is not None and e['intensity'] <= 3]
+        if len(low) >= 3:
             concerns.append("Consistently low mood detected in recent entries")
-        
-        # Check for crisis indicators
-        crisis_moods = ['depressed', 'hopeless', 'suicidal']
-        recent_moods = [entry.get('mood', '').lower() for entry in recent_entries]
-        
-        if any(mood in crisis_moods for mood in recent_moods):
-            concerns.append("Crisis-related mood patterns detected")
-        
-        # Check for declining trend
-        avg_intensity = trends.get('averageIntensity', 5)
-        if isinstance(avg_intensity, (int, float)) and avg_intensity < 4:
+        average = trends.get('averageIntensity')
+        if isinstance(average, (int, float)) and average < 4:
             concerns.append("Below-average mood intensity over time")
-        
         return concerns
 
-# Create global instance
+    def _headers(self):
+        return {'Authorization': f"Bearer {session['jwt_token']}"}
+
+
 mood_tracking_service = MoodTrackingService()

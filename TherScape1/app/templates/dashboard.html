@@ -450,10 +450,6 @@
                         <span class="material-icons">timeline</span>
                         <span>Track Mood</span>
                     </button>
-                    <button class="action-btn" onclick="openRecommendations()">
-                        <span class="material-icons">recommend</span>
-                        <span>Videos</span>
-                    </button>
                 </div>
             </div>
         </div>
@@ -565,18 +561,15 @@
                     updateCurrentMoodDisplay(latestMood);
                     
                     // Update chart
-                    const labels = data.history.slice(0, 7).reverse().map(entry => 
-                        new Date(entry.timestamp).toLocaleDateString());
-                    const intensities = data.history.slice(0, 7).reverse().map(entry => entry.intensity);
+                    // Chat entries have no intensity, so only check-ins are plotted
+                    const rated = data.history.filter(entry => entry.intensity != null).slice(0, 7).reverse();
+                    const labels = rated.map(entry => 
+                        new Date(entry.createdAt).toLocaleDateString());
+                    const intensities = rated.map(entry => entry.intensity);
                     
                     moodChart.data.labels = labels;
                     moodChart.data.datasets[0].data = intensities;
                     moodChart.update();
-                    
-                    // Check for crisis risk
-                    if (latestMood.crisisRisk) {
-                        document.getElementById('crisisBanner').style.display = 'block';
-                    }
                 }
             } catch (error) {
                 console.error('Error loading mood history:', error);
@@ -596,12 +589,12 @@
             };
             
             moodContainer.innerHTML = `
-                <div class="mood-indicator mood-${moodData.primaryMood}">
-                    ${moodEmojis[moodData.primaryMood] || '😐'}
+                <div class="mood-indicator mood-${moodData.mood}">
+                    ${moodEmojis[moodData.mood] || '😐'}
                 </div>
                 <div class="mood-details">
-                    <h3>${moodData.primaryMood}</h3>
-                    <p>Intensity: ${moodData.intensity}/10</p>
+                    <h3>${moodData.mood}</h3>
+                    <p>${moodData.intensity != null ? `Intensity: ${moodData.intensity}/10` : 'From chat'}</p>
                 </div>
             `;
         }
@@ -674,10 +667,6 @@
 
         function updateMood() {
             openMoodTracker();
-        }
-
-        function openRecommendations() {
-            window.open('/videos', '_blank');
         }
 
         function showEmergencyContacts() {

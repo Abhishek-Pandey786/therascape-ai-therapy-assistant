@@ -5,6 +5,7 @@ import socket
 # Set before the app is imported; load_dotenv() does not override existing values
 os.environ["GROQ_API_KEY"] = ""
 os.environ["JAVA_BACKEND_URL"] = "http://127.0.0.1:9"
+os.environ["SECRET_KEY"] = "test-only-session-key"
 
 import pytest
 

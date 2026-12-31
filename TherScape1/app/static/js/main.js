@@ -109,6 +109,16 @@ function insertPersonalizedWelcome() {
     }
 }
 
+// Set while adding a bot message that must not be read out
+let silentMessage = false;
+
+// Every 6th message, after its reply has appeared
+function addCheckInIfDue() {
+    if (userMessageCount > 0 && userMessageCount % 6 === 0) {
+        insertCheckInMessage();
+    }
+}
+
 function insertCheckInMessage() {
     const checkIns = [
         "Just checking in—how are you feeling right now? Would you like to take a short break or continue?",
@@ -116,7 +126,10 @@ function insertCheckInMessage() {
         "If you need a moment, that's perfectly fine. Would you like to share how you're feeling at this point?"
     ];
     const msg = checkIns[Math.floor(Math.random() * checkIns.length)];
+    // Speaking it would cut off the reply that is being read out
+    silentMessage = true;
     addMessageToChat('bot', msg);
+    silentMessage = false;
 }
 
 // Clear any cached user data and get fresh data from landing page
@@ -435,10 +448,7 @@ function initializeChat() {
         addMessageToChat('user', message);
         userMessageInput.value = '';
         userMessageCount++;
-        // Periodic check-in every 6 user messages
-        if (userMessageCount > 0 && userMessageCount % 6 === 0) {
-            setTimeout(() => insertCheckInMessage(), 1200);
-        }            // Show typing indicator and delay before bot response
+            // Show typing indicator and delay before bot response
             showTypingIndicator();
             updateRobotStatus("Processing your message...");
             
@@ -468,6 +478,7 @@ function initializeChat() {
                 // Check if video recommendations are included
                 const videos = data.videos || [];
                 addMessageToChat('bot', data.response, data.emotion, videos);
+                addCheckInIfDue();
                 
                 if (data.emotion) {
                     updateMoodChart(data.emotion);
@@ -475,9 +486,6 @@ function initializeChat() {
                     // Update mood detection display
                     updateMoodDisplay(data.emotion);
                 }
-                
-                // Analyze mood with Java backend
-                await analyzeMoodWithJavaBackend(message);
                 
                 // Trigger robot header talking animation
                 triggerRobotHeaderTalking(data.response.length * 60);
@@ -615,9 +623,11 @@ function addMessageToChat(sender, message, emotion = null) {
         }
         
         // Always speak bot responses (regardless of input method)
-        setTimeout(() => {
-            speakResponse(message);
-        }, 500); // Small delay to allow message to appear first
+        if (!silentMessage) {
+            setTimeout(() => {
+                speakResponse(message);
+            }, 500); // Small delay to allow message to appear first
+        }
     }
     
     messageDiv.style.animation = 'fadeInUp 0.3s ease-out';
@@ -1369,11 +1379,6 @@ async function processSpeechInput(transcript) {
             addMessageToChat('user', transcript);
             userMessageCount++;
             
-            // Periodic check-in every 6 user messages
-            if (userMessageCount > 0 && userMessageCount % 6 === 0) {
-                setTimeout(() => insertCheckInMessage(), 1200);
-            }
-            
             // Show typing indicator
             showTypingIndicator();
             updateRobotStatus("Processing your message...");
@@ -1414,7 +1419,8 @@ async function getBotResponseWithVoice(userMessage) {
             resetMoodDisplay();
         } else if (data.success) {
             // Add bot message to chat
-            addMessageToChat('bot', data.response, data.emotion);
+            addMessageToChat('bot', data.response, data.emotion, data.videos || []);
+            addCheckInIfDue();
             
             if (data.emotion) {
                 updateMoodChart(data.emotion);
@@ -1778,142 +1784,9 @@ function showMoodAnalyzing() {
     }
 }
 
-// Initialize mood display
+// Initialize mood display: empty until a message gets a mood
 function initializeMoodDisplay() {
-    // Set initial state
-    showMoodAnalyzing();
-    
-    // Add some sample mood history for demonstration
-    if (moodHistory.length === 0) {
-        // Add a neutral starting mood
-        setTimeout(() => {
-            updateMoodDisplay('Neutral');
-        }, 1000);
-    }
-}
-
-// Java Backend Integration for Mood Analysis
-async function analyzeMoodWithJavaBackend(messageText) {
-    try {
-        // Check if user is authenticated
-        const authToken = localStorage.getItem('authToken');
-        if (!authToken) {
-            console.log('User not authenticated, skipping Java backend mood analysis');
-            return;
-        }
-
-        // Send mood analysis request to Java backend
-        const response = await fetch('http://localhost:8080/api/mood/analyze', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${authToken}`
-            },
-            body: JSON.stringify({
-                text: messageText,
-                intensity: Math.floor(Math.random() * 10) + 1, // Random intensity for now
-                preferences: {
-                    includeRecommendations: true,
-                    includeTherapeuticGoals: true
-                }
-            })
-        });
-
-        if (response.ok) {
-            const moodData = await response.json();
-            console.log('Java backend mood analysis:', moodData);
-            
-            // Update mood display with Java backend results
-            if (moodData.primaryMood) {
-                updateMoodDisplay(moodData.primaryMood);
-            }
-            
-            // Show therapeutic recommendations if available
-            if (moodData.therapeuticGoals && moodData.therapeuticGoals.length > 0) {
-                showTherapeuticGoals(moodData.therapeuticGoals);
-            }
-            
-            // Show video recommendations if available
-            if (moodData.recommendedVideos && moodData.recommendedVideos.length > 0) {
-                showVideoRecommendations(moodData.recommendedVideos);
-            }
-            
-            // Check for crisis risk
-            if (moodData.crisisRisk) {
-                showCrisisSupport();
-            }
-        } else if (response.status === 401) {
-            console.log('Authentication token expired, redirecting to login');
-            localStorage.removeItem('authToken');
-            // Could redirect to auth page if needed
-        } else {
-            console.log('Failed to analyze mood with Java backend:', response.status);
-        }
-    } catch (error) {
-        console.error('Error analyzing mood with Java backend:', error);
-    }
-}
-
-// Show therapeutic goals in the sidebar
-function showTherapeuticGoals(goals) {
-    console.log('Showing therapeutic goals:', goals);
-    
-    // You could update a sidebar section or show a modal with goals
-    const goalsList = document.getElementById('therapeuticGoals');
-    if (goalsList) {
-        goalsList.innerHTML = goals.map(goal => `
-            <div class="goal-item">
-                <span class="material-icons">flag</span>
-                <span>${goal}</span>
-            </div>
-        `).join('');
-    }
-}
-
-// Show video recommendations
-function showVideoRecommendations(videos) {
-    console.log('Showing video recommendations:', videos);
-    
-    // Add a subtle notification about video recommendations
-    const chatMessages = document.getElementById('chatMessages');
-    if (chatMessages && videos.length > 0) {
-        const recommendationDiv = document.createElement('div');
-        recommendationDiv.className = 'recommendation-notice';
-        recommendationDiv.innerHTML = `
-            <div class="recommendation-content">
-                <span class="material-icons">video_library</span>
-                <span>I found ${videos.length} helpful video${videos.length > 1 ? 's' : ''} for you. 
-                <a href="/videos" target="_blank">View recommendations</a></span>
-            </div>
-        `;
-        chatMessages.appendChild(recommendationDiv);
-        chatMessages.scrollTop = chatMessages.scrollHeight;
-    }
-}
-
-// Show crisis support
-function showCrisisSupport() {
-    console.log('Crisis risk detected, showing support options');
-    
-    const chatMessages = document.getElementById('chatMessages');
-    if (chatMessages) {
-        const crisisDiv = document.createElement('div');
-        crisisDiv.className = 'crisis-support-notice';
-        crisisDiv.innerHTML = `
-            <div class="crisis-content">
-                <span class="material-icons">warning</span>
-                <div class="crisis-text">
-                    <strong>I'm concerned about you.</strong>
-                    <p>If you're having thoughts of self-harm, please reach out for support:</p>
-                    <p>🔗 <a href="/crisis" target="_blank">Crisis support resources</a></p>
-                    <p>📞 Tele-MANAS: <a href="tel:14416">14416</a> or <a href="tel:18008914416">1-800-891-4416</a></p>
-                    <p>🚑 Emergency: <a href="tel:112">112</a></p>
-                </div>
-            </div>
-        `;
-        chatMessages.appendChild(crisisDiv);
-        scrollToCrisisNotice(crisisDiv);
-    }
+    resetMoodDisplay();
 }
 
 // Initialize logout button functionality

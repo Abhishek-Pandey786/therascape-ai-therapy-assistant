@@ -170,3 +170,7 @@ Thumbs.db
 # Project specific
 audio/*.mp3
 !audio/README.md
+# The backend ships its Maven wrapper
+!therascape-backend/.mvn/
+!therascape-backend/mvnw
+!therascape-backend/mvnw.cmd

@@ -5,6 +5,9 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
 from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
+from app.models.links import strip_links
+from app.models.video_talk import declines_videos, match_reply_to_cards, wants_videos
+from app.models.mood_words import label_mood
 from groq import Groq
 
 # Load environment variables
@@ -80,12 +83,11 @@ Guidelines:
 
 6. **Safety First** – Follow the safety rules at the end of these instructions.
 
-7. **Video Recommendations** - Only suggest videos when it naturally fits the conversation:
-   - Never recommend videos immediately at the start of conversations (initial greetings)
-   - Only suggest when user explicitly asks for help, tips, or coping strategies
-   - Only when user expresses emotional distress that could benefit from video support
-   - Frame video suggestions supportively: "Would you like me to share a helpful video that many people find calming?"
-   - Limit to maximum 1 video recommendation per conversation unless user asks for more
+7. **Links and videos**:
+   - Never write a web address, and never name or describe a specific video, channel or website
+   - You do not choose or send videos. When videos are wanted, the app shows them itself as cards below your reply
+   - Never say you cannot recommend, share or show videos, and never offer to find one
+   - Each request says whether cards are attached; only say videos are below when it says they are
 
 Example Response Structure:
 - Acknowledge their emotion: "I can hear that you're feeling..."
@@ -244,7 +246,12 @@ def _is_crisis_turn(message):
         return True
     return message['role'] == 'user' and is_crisis(message['content'])
 
-def get_chat_response(messages, user_name=None, session_id=None):
+# Added to the system prompt for each turn
+CARDS_ATTACHED = ("Video cards are attached below this reply. If the user asked for videos, say "
+                  "briefly that they are below.")
+NO_CARDS = "No video cards are attached to this reply. Do not say or imply that videos are below."
+
+def get_chat_response(messages, user_name=None, session_id=None, videos_attached=False):
     """Get one reply from the model for the latest message.
 
     user_name is accepted for callers but never sent to the model.
@@ -269,15 +276,16 @@ def get_chat_response(messages, user_name=None, session_id=None):
     user_input = messages[-1]['content']
     emotion_context = messages[-1].get('emotionalContext', 'Neutral')
     
-    system = f"{THERAPIST_PROMPT}\n\nDetected mood (a keyword guess, may be wrong): {emotion_context}\nReply in 3-5 sentences."
+    system = f"{THERAPIST_PROMPT}\n\nDetected mood (a keyword guess, may be wrong): {emotion_context}\n{CARDS_ATTACHED if videos_attached else NO_CARDS}\nReply in 3-5 sentences."
     prompt = [{'role': 'system', 'content': system}]
     prompt += [{'role': m['role'], 'content': m['content'][:MAX_MESSAGE_CHARS]}
                for m in messages[-HISTORY_MESSAGES:]]
     
     try:
-        bot_response = _within_deadline(lambda: request_reply(prompt), REQUEST_TIMEOUT_SECONDS)
+        bot_response = strip_links(
+            _within_deadline(lambda: request_reply(prompt), REQUEST_TIMEOUT_SECONDS))
         if bot_response:
-            return bot_response
+            return match_reply_to_cards(bot_response, videos_attached)
         print("Empty reply from the model, using fallback")
     except Exception as e:
         # Log the type and status only; error text could contain request details
@@ -291,7 +299,7 @@ def _fallback_reply(user_input, emotion, session_id):
 
 def analyze_mood(text):
     """Label the mood with keyword rules; no AI call."""
-    return keyword_mood_detection(text)
+    return label_mood(text)
 
 def combine_emotional_context(text):
     """Combine emotional analyses into a single context"""
@@ -521,80 +529,6 @@ def get_natural_emotion_response(emotion, user_input, session_id):
     import random
     return random.choice(responses)
 
-def keyword_mood_detection(text):
-    """Enhanced keyword-based mood detection as ultimate fallback"""
-    text_lower = text.lower().strip()
-    
-    # Handle very short or simple responses
-    if len(text_lower) <= 3:
-        return "Neutral"
-    
-    # Check for simple greetings and neutral responses
-    neutral_patterns = [
-        'hello', 'hi', 'hey', 'good morning', 'good afternoon', 'good evening',
-        'how are you', 'what\'s up', 'nothing much', 'not much', 'fine', 'okay',
-        'ok', 'alright', 'sure', 'yes', 'no', 'maybe', 'i guess', 'can u respond'
-    ]
-    
-    if any(pattern in text_lower for pattern in neutral_patterns):
-        return "Neutral"
-    
-    # Check for frustration/anger patterns first (most specific)
-    if any(phrase in text_lower for phrase in [
-        'not helping', 'not understanding', 'already said', 'told you',
-        'going anywhere', 'not working', 'frustrated', 'angry', 'mad',
-        'annoyed', 'irritated', 'pissed', 'furious'
-    ]):
-        return "Angry"
-    
-    # Check for anxiety patterns
-    elif any(word in text_lower for word in [
-        'anxious', 'nervous', 'worry', 'worried', 'scared', 'fear', 'panic',
-        'terrified', 'overwhelming', 'presentation', 'meeting', 'performance'
-    ]):
-        return "Anxious"
-    
-    # Check for stress patterns
-    elif any(word in text_lower for word in [
-        'stress', 'stressed', 'overwhelmed', 'pressure', 'burden', 'exhausted',
-        'tired', 'overworked', 'workload', 'deadline', 'demanding', 'boss'
-    ]):
-        return "Stressed"
-    
-    # Check for depression patterns (more severe)
-    elif any(phrase in text_lower for phrase in [
-        'hopeless', 'no point', 'empty', 'nothing matters', 'end it all',
-        'can\'t go on', 'worthless', 'meaningless', 'depressed', 'despair'
-    ]) or any(word in text_lower for word in [
-        'hopeless', 'empty', 'worthless', 'meaningless', 'despair', 'depressed'
-    ]):
-        return "Depressed"
-    
-    # Check for sadness patterns (more temporary)
-    elif any(word in text_lower for word in [
-        'sad', 'unhappy', 'down', 'blue', 'miserable', 'disappointed',
-        'devastated', 'heartbroken', 'lonely', 'relationship ended',
-        'breakup', 'broke up'
-    ]):
-        return "Sad"
-    
-    # Check for happiness patterns
-    elif any(word in text_lower for word in [
-        'happy', 'joy', 'great', 'wonderful', 'excited', 'amazing', 'fantastic',
-        'love', 'awesome', 'thrilled', 'delighted', 'pleased', 'good', 'well'
-    ]):
-        return "Happy"
-    
-    # Check for sleep/health issues (often stress-related)
-    elif any(phrase in text_lower for phrase in [
-        'trouble sleeping', 'can\'t sleep', 'insomnia', 'sleep problems',
-        'keep thinking', 'racing thoughts', 'mind racing'
-    ]):
-        return "Anxious"
-    
-    else:
-        return "Neutral"
-
 def get_smart_fallback_response(user_input, emotion, session_id):
     """Intelligent fallback when AI models fail"""
     
@@ -798,6 +732,11 @@ def should_recommend_video(user_message, conversation_history, emotional_context
     """
     user_message_lower = user_message.lower()
     
+    if declines_videos(user_message):
+        return False, "User does not want videos"
+    if wants_videos(user_message):
+        return True, "User asked for videos"
+    
     # Check if this is the start of conversation (greeting only)
     if len(conversation_history) <= 2:  # Only bot greeting and user's first message
         greeting_patterns = [
@@ -850,32 +789,3 @@ def should_recommend_video(user_message, conversation_history, emotional_context
     
     # Don't recommend videos for general conversation
     return False, "No clear indication that user needs video support at this time"
-
-
-def get_video_recommendation_context(emotional_context, user_message):
-    """
-    Generate appropriate context for video recommendations based on user's emotional state
-    """
-    if not emotional_context:
-        return "general"
-    
-    primary_emotion, _ = _emotion_and_intensity(emotional_context)
-    user_message_lower = user_message.lower()
-    
-    # Map emotions to video types as per guidelines
-    emotion_video_mapping = {
-        'sad': 'uplifting',
-        'depressed': 'motivational', 
-        'anxious': 'breathing_exercise',
-        'nervous': 'guided_meditation',
-        'angry': 'grounding',
-        'frustrated': 'relaxation',
-        'overwhelmed': 'mindfulness',
-        'stressed': 'calming'
-    }
-    
-    # Check for sleep-related issues
-    if any(word in user_message_lower for word in ['sleep', 'insomnia', 'tired', 'exhausted', 'can\'t sleep']):
-        return 'bedtime_relaxation'
-    
-    return emotion_video_mapping.get(primary_emotion, 'general')

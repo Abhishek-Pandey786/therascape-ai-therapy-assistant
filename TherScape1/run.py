@@ -16,9 +16,6 @@ else:
 
 app = create_app()
 
-# Set a secret key for session encryption
-app.secret_key = os.getenv('SECRET_KEY', 'default-secret-key-for-development')
-
 if __name__ == '__main__':
     debug_mode = os.getenv('FLASK_DEBUG', 'true').lower() == 'true'
     port = int(os.getenv('FLASK_PORT', 5000))

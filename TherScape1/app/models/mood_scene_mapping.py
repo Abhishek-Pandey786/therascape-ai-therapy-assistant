@@ -3,6 +3,7 @@ Mood-to-Scene Mapping System for Java Backend Integration
 Standardized mood categories and therapeutic scene recommendations
 """
 from app.models.crisis import is_crisis
+from app.models.risk_mood import looks_angry_or_depressed
 from enum import Enum
 from typing import Dict, List, Optional
 from dataclasses import dataclass
@@ -383,7 +384,9 @@ class MoodSceneMapper:
         scene_recommendations = self.get_scene_recommendations(primary_mood, user_preferences)
         
         # Determine crisis risk based on mood and text
-        crisis_risk = self._assess_crisis_risk(mood_text, primary_mood, intensity)
+        # Not primary_mood: the flag must not move when mood labelling changes
+        risk_mood = MoodCategory.ANGRY if looks_angry_or_depressed(mood_text) else MoodCategory.NEUTRAL
+        crisis_risk = self._assess_crisis_risk(mood_text, risk_mood, intensity)
         
         # Generate therapeutic goals
         therapeutic_goals = self._generate_therapeutic_goals(primary_mood, intensity)
