@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { Demo, Login, Register, Welcome } from './account'
 import { ErrorMessage, post } from './api'
+import { ConfirmDialog } from './ConfirmDialog'
 import { ForestBackground } from './ForestBackground'
 import { CalmIcon, ChatIcon, HelpIcon, MoodIcon } from './icons'
 import { MotionToggle } from './motion'
@@ -19,8 +20,7 @@ const SCREENS = [
 
 const SIGNED_OUT_SCREENS = ['/welcome', '/login', '/register', '/demo']
 
-const CONFIRM_LOGOUT =
-  'Log out? Your saved moods stay in your account, but this conversation will be cleared.'
+const LOGOUT_MESSAGE = 'Your saved moods stay in your account, but this conversation will be cleared.'
 
 /** Signed out: Help, and the way in. Signed in: name, "not saved" label and the way out. */
 function Account({ session, onLeave }: { session: Session | null; onLeave: () => void }) {
@@ -78,8 +78,10 @@ export function App() {
   const navigate = useNavigate()
   const [leaveError, setLeaveError] = useState('')
 
+  const [asking, setAsking] = useState(false)
+
   async function leave() {
-    if (session?.mode === 'user' && !window.confirm(CONFIRM_LOGOUT)) return
+    setAsking(false)
     const failed = await post('/api/logout')
     setLeaveError(failed ?? '')
     if (failed) return
@@ -98,7 +100,8 @@ export function App() {
             <strong>TheraScape</strong>
             <MotionToggle />
           </div>
-          <Account session={session} onLeave={leave} />
+          {/* Only an account is asked first; leaving a demo loses nothing saved */}
+          <Account session={session} onLeave={session?.mode === 'user' ? () => setAsking(true) : leave} />
         </header>
         {/* The whole app is a demo, so this shows on every screen for everyone */}
         <p className="notice" role="note">{DEMO_NOTICE}</p>
@@ -122,6 +125,10 @@ export function App() {
           </div>
         </main>
         {signedIn && <Dock />}
+        {asking && (
+          <ConfirmDialog title="Log out?" message={LOGOUT_MESSAGE} confirm="Log out"
+            onConfirm={leave} onCancel={() => setAsking(false)} />
+        )}
       </div>
     </>
   )

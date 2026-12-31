@@ -1,11 +1,17 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import crisisPy from '../../app/models/crisis.py?raw'
 import { HELPLINE_NOTE, UNREACHABLE } from './api'
 import { App } from './App'
 import { DISCLAIMER } from './Helplines'
 import type { Session } from './session'
+
+// jsdom has <dialog> but cannot open it
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false }
+})
 
 afterEach(() => {
   cleanup()
@@ -145,7 +151,6 @@ describe('demo', () => {
   })
 
   it('exits without asking and returns to the welcome screen', async () => {
-    const confirm = vi.spyOn(window, 'confirm')
     const sent = open('/chat', { session: GUEST })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Exit Demo' }))
@@ -153,27 +158,54 @@ describe('demo', () => {
     await waitFor(() => expect(heading()).toBe('Welcome to TheraScape'))
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(sent).toEqual([['/api/logout', {}]])
-    expect(confirm).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 
 describe('log out', () => {
-  it.each([[false, 'Chat', 0], [true, 'Welcome to TheraScape', 1]])(
-    'asks first, and confirming is %s', async (answer, title, requests) => {
-      vi.spyOn(window, 'confirm').mockReturnValue(answer)
-      const sent = open('/chat', { session: SAM })
+  const ask = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    return screen.getByRole('dialog', { name: 'Log out?' })
+  }
+  const answer = (name: string) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+  it('asks in the page, and Cancel changes nothing', async () => {
+    const sent = open('/chat', { session: SAM })
+    const dialog = await ask()
 
-      await waitFor(() => expect(heading()).toBe(title))
-      expect(sent).toHaveLength(requests)
-    })
+    expect(dialog.textContent).toContain('this conversation will be cleared')
+    answer('Cancel')
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(heading()).toBe('Chat')
+    expect(sent).toEqual([])
+  })
+
+  it('closes on Escape', async () => {
+    const sent = open('/chat', { session: SAM })
+    const dialog = await ask()
+
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(sent).toEqual([])
+  })
+
+  it('logs out when confirmed', async () => {
+    const sent = open('/chat', { session: SAM })
+    await ask()
+
+    answer('Log out')
+
+    await waitFor(() => expect(heading()).toBe('Welcome to TheraScape'))
+    expect(sent).toEqual([['/api/logout', {}]])
+  })
 
   it('stays signed in and says why when it fails', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     open('/chat', { session: SAM, reply: { success: false, message: 'Error during logout' } })
+    await ask()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    answer('Log out')
 
     expect((await screen.findByRole('alert')).textContent).toContain(HELPLINE_NOTE)
     expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy()

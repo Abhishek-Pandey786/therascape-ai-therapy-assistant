@@ -118,6 +118,12 @@ legend { padding: 0; font-weight: 700; }
 .success { font-weight: 700; color: var(--mint); }
 .small { font-size: 0.9rem; }
 
+.dialog { width: min(23rem, 100% - 2rem); padding: 1.5rem; border: 1px solid var(--fern); border-radius: var(--radius);
+  background: var(--pine); color: var(--mist); box-shadow: var(--shadow); animation: rise 0.25s ease-out; }
+.dialog::backdrop { background: rgb(3 12 9 / 68%); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.dialog h2 { margin: 0 0 0.5rem; font-size: 1.3rem; }
+.dialog__buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+
 /* Help page; also shown by itself when the app cannot load */
 .help { display: grid; gap: 1rem; overflow-wrap: anywhere; }
 .help h2 { margin: 0 0 0.5rem; font-size: 1.2rem; line-height: 1.3; }
@@ -138,7 +144,7 @@ legend { padding: 0; font-weight: 700; }
 @keyframes enter { from { transform: translateX(14px); } }
 
 /* Hover and press */
-.button, .calls a, .topbar__who a, .topbar__who button, .dock a {
+.button, .calls a, .motion-toggle, .topbar__who a, .topbar__who button, .dock a {
   transition: translate 0.15s, scale 0.15s, filter 0.15s, color 0.25s; }
 @media (hover: hover) {
   .button:hover, .calls a:hover, .topbar__who a:hover, .topbar__who button:hover { translate: 0 -1px; filter: brightness(1.1); }
