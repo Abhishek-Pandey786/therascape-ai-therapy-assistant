@@ -24,12 +24,15 @@ _KEYWORDS = [
     ]),
     ('Depressed', [
         'hopeless', 'no point', 'empty', 'nothing matters', 'end it all', "can't go on",
-        'worthless', 'meaningless', 'depressed', 'depression', 'despair',
+        'meaningless', 'depressed', 'depression', 'despair',
     ]),
     ('Sad', [
         'sad', 'sadness', 'unhappy', 'feel down', 'feeling down', 'am down', "i'm down",
         'so down', 'really down', 'feel blue', 'feeling blue', 'miserable', 'disappointed',
         'devastated', 'heartbroken', 'lonely', 'relationship ended', 'breakup', 'broke up',
+        'worthless', 'useless', 'i am a failure', "i'm a failure", 'im a failure',
+        'like a failure', 'such a failure', 'complete failure', 'total failure',
+        'not good enough', 'hate myself',
     ]),
     ('Happy', [
         'happy', 'joy', 'great', 'wonderful', 'excited', 'amazing', 'fantastic', 'love',
