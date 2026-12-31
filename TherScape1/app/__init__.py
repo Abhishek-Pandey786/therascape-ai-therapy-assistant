@@ -1,5 +1,4 @@
 from flask import Flask
-from flask_cors import CORS
 import os
 
 # Values that have appeared in this public repository
@@ -16,9 +15,6 @@ def create_app():
     from config import config
     config_name = os.environ.get('FLASK_ENV', 'development')
     app.config.from_object(config.get(config_name, config['default']))
-    
-    # Enable CORS for microservices communication
-    CORS(app, origins=app.config['CORS_ORIGINS'])
     
     # A known key would let anyone forge a session, so refuse to start without one
     if not app.config['SECRET_KEY'] or app.config['SECRET_KEY'] in PUBLIC_KEYS:

@@ -17,11 +17,10 @@ class Config:
     GROQ_API_KEY = os.environ.get('GROQ_API_KEY')
     
     # Session configuration
+    # No CORS: the pages and the API share one origin. Lax keeps the cookie off cross-site posts.
+    SESSION_COOKIE_SAMESITE = 'Lax'
     SESSION_TYPE = 'filesystem'
     PERMANENT_SESSION_LIFETIME = 3600  # 1 hour
-    
-    # CORS configuration for microservices
-    CORS_ORIGINS = ['http://localhost:3000', 'http://localhost:8080', 'http://127.0.0.1:5000']
     
     # Feature flags
     ENABLE_JAVA_BACKEND = os.environ.get('ENABLE_JAVA_BACKEND', 'true').lower() == 'true'
