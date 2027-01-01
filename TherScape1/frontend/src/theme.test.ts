@@ -47,6 +47,11 @@ describe('theme', () => {
     expect(css).toMatch(/\.shell--chat \.screen \{[^}]*animation: none/) // nor what it sits in
   })
 
+  it('hides only the pause button then, not the sounds button beside it', () => {
+    expect(css).toContain('.motion-toggle[aria-pressed] { display: none; }')
+    expect(css).not.toMatch(/\.motion-toggle \{ display: none/)
+  })
+
   it('stops all motion when reduced motion is asked for', () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce\)[^}]*animation: none !important/)
     expect(css).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*\.forest \* \{ translate: none !important/)

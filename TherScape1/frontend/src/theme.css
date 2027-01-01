@@ -483,7 +483,8 @@ legend { padding: 0; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .forest * { translate: none !important; } /* parallax */
-  .motion-toggle { display: none; } /* nothing moves, so nothing to pause */
+  /* Nothing moves, so nothing to pause. Only that button: the sounds button shares its shape */
+  .motion-toggle[aria-pressed] { display: none; }
   .guide__shape { display: none; }
   .guide__count { font-size: 4rem; }
 }
