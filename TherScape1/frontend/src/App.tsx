@@ -131,7 +131,7 @@ export function App() {
           <Account session={session} onLeave={session?.mode === 'user' ? () => setAsking(true) : leave} />
         </header>
         {/* The whole app is a demo, so this shows on every screen for everyone */}
-        <p className="notice" role="note">{DEMO_NOTICE}</p>
+        <aside className="notice" aria-label="Demo notice"><span role="note">{DEMO_NOTICE}</span></aside>
         <main className="scroll" ref={page} tabIndex={-1}>
           <div className="page">
             {leaveError && <ErrorMessage message={leaveError} />}

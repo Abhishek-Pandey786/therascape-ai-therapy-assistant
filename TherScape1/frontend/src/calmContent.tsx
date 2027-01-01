@@ -57,13 +57,13 @@ export const COPING = {
           <p>Developing a personalized self-care routine can help maintain emotional balance and resilience during difficult times.</p>
           <h3>Daily Self-Care Checklist</h3>
           <p>Try to incorporate at least one activity from each category daily:</p>
-          <h5>Emotional</h5>
+          <h4>Emotional</h4>
           <ul><li>Journal for 10 minutes</li><li>Talk to a supportive friend</li><li>Practice self-compassion</li></ul>
-          <h5>Mental</h5>
+          <h4>Mental</h4>
           <ul><li>Read something interesting</li><li>Learn something new</li><li>Take media breaks</li></ul>
-          <h5>Physical</h5>
+          <h4>Physical</h4>
           <ul><li>Take a walk</li><li>Stretch or do yoga</li><li>Get enough sleep</li></ul>
-          <h5>Spiritual</h5>
+          <h4>Spiritual</h4>
           <ul><li>Meditate or pray</li><li>Spend time in nature</li><li>Practice gratitude</li></ul>
         </>
       ),
