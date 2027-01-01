@@ -1,5 +1,5 @@
 // The Mood page: what was noticed in this conversation, and what an account has saved.
-import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { ErrorMessage, UNREACHABLE } from './api'
 import { CrisisBlock, MOOD_EMOJI } from './Chat'
@@ -242,7 +242,14 @@ function SavedHistory({ onCrisis }: { onCrisis: (reply: string) => void }) {
 
 export function MoodScreen({ chat, mode }: { chat: Chat; mode: 'demo' | 'user' }) {
   const [view, setView] = useState<'now' | 'saved'>('now')
-  const [crisis, setCrisis] = useState('')
+  // An object, so that the same reply arriving again is shown again
+  const [crisis, setCrisis] = useState<{ text: string } | null>(null)
+  const arrived = useRef<HTMLDivElement>(null)
+  // Brought into view, with the keyboard's place there: the call buttons are next
+  useEffect(() => {
+    arrived.current?.scrollIntoView?.({ block: 'nearest' })
+    arrived.current?.focus({ preventScroll: true })
+  }, [crisis])
   const shown = mode === 'user' ? view : 'now'
 
   return (
@@ -262,14 +269,13 @@ export function MoodScreen({ chat, mode }: { chat: Chat; mode: 'demo' | 'user' }
       </section>
 
       {crisis && (
-        // Brought into view when it arrives
-        <div ref={(node) => node?.scrollIntoView?.({ block: 'nearest' })}>
-          <CrisisBlock text={crisis} />
+        <div ref={arrived} tabIndex={-1}>
+          <CrisisBlock text={crisis.text} />
         </div>
       )}
 
       <h2 className="mood__heading">{shown === 'now' ? 'This conversation' : 'Saved history'}</h2>
-      {shown === 'now' ? <ThisConversation chat={chat} /> : <SavedHistory onCrisis={setCrisis} />}
+      {shown === 'now' ? <ThisConversation chat={chat} /> : <SavedHistory onCrisis={(text) => setCrisis({ text })} />}
     </div>
   )
 }

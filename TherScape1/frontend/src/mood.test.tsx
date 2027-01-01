@@ -181,6 +181,8 @@ describe('saved history', () => {
 
     expect(document.querySelector('.crisis')!.textContent).toContain('Tele-MANAS: 14416')
     expect([...document.querySelectorAll('.crisis__calls a')]).toHaveLength(3)
+    // The keyboard is left at the block, not dropped
+    expect(document.activeElement!.querySelector('.crisis')).not.toBeNull()
     expect(screen.queryByText('Check-in saved', { exact: false })).toBeNull()
     expect(calls.filter((call) => call.url === '/api/mood-history')).toHaveLength(1)
   })

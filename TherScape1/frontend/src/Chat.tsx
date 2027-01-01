@@ -1,5 +1,5 @@
 // The chat screen. The conversation itself lives in chatStore.ts.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { ErrorMessage } from './api'
 import { EmojiPicker } from './EmojiPicker'
 import type { Chat, Item } from './chatStore'
@@ -77,6 +77,37 @@ function SessionTimer({ since }: { since: number }) {
     <span className="chat__timer" role="timer" aria-label="Session time">
       {two(Math.floor(seconds / 60))}:{two(seconds % 60)}
     </span>
+  )
+}
+
+/** A drop-down in the chat header. It lies over the messages, so Escape, a
+ *  press elsewhere or moving on with the keyboard puts it away. */
+function HeadMenu({ className, children }: { className: string; children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    const outside = (event: Event) => {
+      const target = event.target as Element
+      // Not for the video player, which opens from a card in the menu
+      if (!menu.current!.contains(target) && !target.closest('dialog')) menu.current!.open = false
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [])
+
+  return (
+    <details ref={menu} className={className} name="chat-head"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !menu.current!.open) return
+        menu.current!.open = false
+        menu.current!.querySelector('summary')!.focus()
+      }}>
+      {children}
+    </details>
   )
 }
 
@@ -170,7 +201,7 @@ export function ChatScreen({ chat, voice }: { chat: Chat; voice: Voice }) {
       <div className="chat__head">
         <p className="chat__status" role="status">{status}</p>
         <SessionTimer since={chat.startedAt()} />
-        <details className="chat__mood" name="chat-head">
+        <HeadMenu className="chat__mood">
           <summary>Mood (keyword-based): <strong>{MOOD_EMOJI[mood]} {mood}</strong></summary>
           <div className="chat__moods">
             <h2>Recent Mood Pattern</h2>
@@ -182,15 +213,15 @@ export function ChatScreen({ chat, voice }: { chat: Chat; voice: Voice }) {
               </ol>
             )}
           </div>
-        </details>
+        </HeadMenu>
         {recommended && (
-          <details className="chat__videos" name="chat-head">
+          <HeadMenu className="chat__videos">
             <summary>Videos ({recommended.length})</summary>
             <div className="chat__moods">
               <h2>Recommended Videos</h2>
               <VideoCards videos={recommended} label="Recommended videos" onPlay={setPlaying} />
             </div>
-          </details>
+          </HeadMenu>
         )}
         <ModeSwitch voice={voice} mode={spoken.mode} />
       </div>

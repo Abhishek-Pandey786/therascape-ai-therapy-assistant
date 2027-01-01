@@ -259,6 +259,29 @@ describe('videos', () => {
   })
 })
 
+describe('the header menus', () => {
+  const menu = () => screen.getByText(/Mood \(keyword-based\)/).closest('details')!
+
+  it('close with Escape, which goes back to their button', async () => {
+    await open()
+    menu().open = true
+    fireEvent.keyDown(screen.getByText('Recent Mood Pattern'), { key: 'Escape' })
+
+    expect(menu().open).toBe(false)
+    expect(document.activeElement).toBe(menu().querySelector('summary'))
+  })
+
+  it('close when focus or a press moves elsewhere', async () => {
+    await open()
+    for (const move of [() => act(() => screen.getByLabelText('Your message').focus()),
+      () => fireEvent.pointerDown(screen.getByRole('log'))]) {
+      menu().open = true
+      move()
+      expect(menu().open).toBe(false)
+    }
+  })
+})
+
 describe('crisis reply', () => {
   const REPLY = 'Please talk to someone.\n\nTele-MANAS: 14416'
   const expectBlock = () => {
