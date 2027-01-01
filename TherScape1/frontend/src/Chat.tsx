@@ -15,7 +15,7 @@ export const CHAT_DISCLAIMER =
   'Not a replacement for professional mental health treatment. In a crisis, contact a helpline.'
 
 export const MOOD_EMOJI: Record<string, string> = {
-  Happy: '😊', Sad: '😔', Anxious: '😰', Angry: '😠', Stressed: '😵', Depressed: '😞', Neutral: '🤖',
+  Happy: '😊', Sad: '😔', Anxious: '😰', Angry: '😠', Stressed: '😵', Depressed: '😞', Neutral: '😐',
 }
 
 const CALLS = [['14416', 'Call Tele-MANAS 14416'], ['18008914416', 'Call 1-800-891-4416'], ['112', 'Call 112']]

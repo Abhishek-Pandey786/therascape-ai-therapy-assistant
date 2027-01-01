@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HELPLINE_NOTE } from './api'
 import { App } from './App'
-import { CHAT_DISCLAIMER } from './Chat'
+import { CHAT_DISCLAIMER, MOOD_EMOJI } from './Chat'
 import {
   BUSY_STATUS, CHECK_INS, greeting, NOT_CLEARED, NOT_PROCESSED, NOT_REACHED, READY_STATUS,
 } from './chatStore'
@@ -77,6 +77,10 @@ const currentMood = () => document.querySelector('.chat__mood summary strong')!.
 const status = () => document.querySelector('.chat__status')!.textContent
 
 const HELLO = greeting('demo', 'Sam')
+
+it('shows a neutral mood as a neutral face', () => {
+  expect(MOOD_EMOJI.Neutral).toBe('😐')
+})
 
 describe('check-in', () => {
   it('follows the reply to every sixth message', async () => {
