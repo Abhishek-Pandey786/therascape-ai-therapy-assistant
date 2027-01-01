@@ -85,6 +85,11 @@ export function App() {
   }, [pathname])
 
   const [session, refresh] = useSession()
+  // The tab and screen readers name the screen by its heading
+  useEffect(() => {
+    const heading = page.current!.querySelector('h1')?.textContent
+    document.title = heading ? `${heading} · TheraScape` : 'TheraScape'
+  })
   const navigate = useNavigate()
   const [leaveError, setLeaveError] = useState('')
 

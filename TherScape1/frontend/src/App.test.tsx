@@ -29,6 +29,7 @@ describe('navigation', () => {
       ['Help', 'Crisis Helplines'], ['Chat', 'Chat']]) {
       fireEvent.click(screen.getByRole('link', { name }))
       expect(heading()).toBe(title)
+      expect(document.title).toBe(`${title} · TheraScape`)
     }
   })
 
