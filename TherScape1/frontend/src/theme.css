@@ -478,6 +478,21 @@ legend { padding: 0; font-weight: 700; }
   .chat__head > :not(.chat__modes) { display: none; }
 }
 
+/* Short windows (200% zoom, a phone on its side): slimmer bars, so the messages keep some room */
+@media (max-height: 500px) {
+  .topbar { padding-block: 0.25rem; }
+  .notice { margin-top: 0.1rem; }
+  .composer { padding-block: 0.25rem; }
+  .chat__head { padding-block: 0.15rem; }
+}
+/* With the width for it, each dock icon goes beside its name */
+@media (max-height: 500px) and (min-width: 500px) {
+  .dock { margin-block: 0.2rem calc(0.3rem + env(safe-area-inset-bottom)); padding: 0.2rem; }
+  .dock__marker { top: 0.2rem; bottom: 0.2rem; }
+  .dock a { flex-direction: row; gap: 0.35rem; min-height: 2.5rem; }
+  .dock svg { width: 1.2rem; height: 1.2rem; }
+}
+
 /* The pause button. Keep in step with the reduced-motion rules below */
 :root[data-motion='paused'] *, :root[data-motion='paused'] *::before, :root[data-motion='paused'] *::after {
   animation: none !important; transition: none !important; }
