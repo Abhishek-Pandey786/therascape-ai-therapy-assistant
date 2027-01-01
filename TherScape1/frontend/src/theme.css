@@ -265,7 +265,9 @@ legend { padding: 0; font-weight: 700; }
 .mood { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr); }
 .mood .card { margin: 0; }
 .mood h3 { margin: 0 0 0.4rem; font-size: 1.05rem; }
-.mood__heading { margin: 0.2rem 0 -0.2rem; font-size: 1.2rem; text-shadow: 0 1px 6px rgb(0 0 0 / 80%); }
+/* Between the cards it would sit straight on the sky, which is light lower down */
+.mood__heading { justify-self: start; margin: 0.2rem 0 -0.2rem; padding: 0.2rem 0.9rem; border-radius: 999px;
+  background: var(--pine); font-size: 1.2rem; }
 .mood__views { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--moss);
   border-radius: 999px; }
 .mood__views button { min-height: 2.6rem; border: 0; border-radius: 999px; background: none; color: var(--mist);
