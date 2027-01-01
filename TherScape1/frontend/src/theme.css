@@ -169,6 +169,8 @@ legend { padding: 0; font-weight: 700; }
   /* Messages fade away under the header instead of being sliced by its edge */
   -webkit-mask-image: linear-gradient(transparent, #000 0.9rem); mask-image: linear-gradient(transparent, #000 0.9rem);
   overflow-anchor: none; /* useScroll places it; anchoring would undo that when the numbers move up */ }
+/* The fade would hide the focus outline, so it lifts while the list has the keyboard */
+.chat__log:focus-visible { outline-offset: -3px; -webkit-mask-image: none; mask-image: none; }
 .chat__log > * { flex-shrink: 0; }
 /* Takes up the spare room, so messages start at the bottom and grow upward */
 .chat__log::before { content: ''; margin-top: auto; }
