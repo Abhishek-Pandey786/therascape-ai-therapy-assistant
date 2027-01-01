@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import currentPage from '../../app/templates/crisis.html?raw'
+import expected from './fixtures/helpPage.json'
 import indexHtml from '../index.html?raw'
 import { CrashFallback } from './CrashFallback'
 import { HelpContent } from './Helplines'
@@ -13,25 +13,24 @@ const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
 // Every piece of text and every link, in order
 function read(root: Element) {
   const copy = root.cloneNode(true) as Element
-  // Icons, the old page's button and the new page's shortcuts are not content
-  copy.querySelectorAll('.material-icons, .back-to-chat, .calls, .disclaimer').forEach((e) => e.remove())
+  // The shortcuts repeat numbers listed below; the disclaimer is checked on its own
+  copy.querySelectorAll('.calls, .disclaimer').forEach((e) => e.remove())
   return {
     text: [...copy.querySelectorAll('h1, h2, h3, p, li, .contact-method')].map((e) => squash(e.textContent!)),
     links: [...copy.querySelectorAll('a')].map((a) => [squash(a.textContent!), a.getAttribute('href')]),
   }
 }
 
-const old = new DOMParser().parseFromString(currentPage, 'text/html')
-const expected = read(old.querySelector('.content-area')!)
-const disclaimer = squash(old.querySelector('.disclaimer')!.textContent!)
+// The wording and links of the crisis page this app replaced
+const page = { text: expected.text, links: expected.links }
 
 describe('help page', () => {
-  it('says exactly what the current page says, with the same links', () => {
+  it('says exactly what the earlier crisis page said, with the same links', () => {
     const { container } = render(<HelpContent />)
 
     expect(expected.links.length).toBeGreaterThan(15)
-    expect(read(container)).toEqual(expected)
-    expect(squash(container.querySelector('.disclaimer')!.textContent!)).toBe(disclaimer)
+    expect(read(container)).toEqual(page)
+    expect(squash(container.querySelector('.disclaimer')!.textContent!)).toBe(expected.disclaimer)
   })
 
   it('only offers shortcuts to numbers the page also lists', () => {
@@ -49,7 +48,7 @@ describe('when the app cannot load', () => {
 
     const built = new DOMParser().parseFromString(addHelplines(indexHtml), 'text/html')
 
-    expect(read(built.querySelector('#root')!)).toEqual(expected)
+    expect(read(built.querySelector('#root')!)).toEqual(page)
   })
 
   it('a crash shows the helplines instead of a blank page', () => {

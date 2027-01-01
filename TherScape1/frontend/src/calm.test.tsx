@@ -3,9 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { BOX, DIZZY_NOTE, FOUR_SEVEN_EIGHT, position } from './BreathingGuide'
-import coping from '../../app/templates/coping_strategies.html?raw'
-import breathing from '../../app/templates/breathing_exercises.html?raw'
-import mindfulness from '../../app/templates/mindfulness.html?raw'
+import oldPages from './fixtures/calmZone.json'
 import css from './theme.css?raw'
 
 beforeEach(() => {
@@ -26,17 +24,6 @@ async function open(path: string) {
 const wait = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000))
 const click = (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })) })
 const tidy = (text: string) => text.replace(/\s+/g, ' ').trim()
-
-/** Every heading, paragraph and list item a browser shows on an old page, outside its sidebar. */
-function oldText(html: string) {
-  const page = new DOMParser().parseFromString(html, 'text/html')
-  page.querySelectorAll('aside, script, .material-icons, i, button, .back-to-chat, [class*="animation"]')
-    .forEach((element) => element.remove())
-  const pieces = [...page.body.querySelectorAll('h2, h3, h4, h5, p, li')]
-    .map((element) => tidy(element.textContent!)).filter(Boolean)
-  expect(pieces.length).toBeGreaterThan(20)
-  return pieces
-}
 
 // Left on the old mindfulness page after its main content, and removed on request:
 // part of a second Loving-Kindness and a second Mindful Walking
@@ -76,16 +63,20 @@ describe('the Calm Zone', () => {
     expect(document.querySelector('.dock__marker')).not.toBeNull()
   })
 
-  it.each([
-    ['coping', coping, []],
-    ['breathing', breathing, []],
-    ['mindfulness', mindfulness, REMOVED],
-  ])('keeps every line of the old %s page, apart from what was removed', async (tool, html, removed) => {
+  // Every heading, paragraph and list item of the pages this app replaced
+  it.each(['coping', 'breathing', 'mindfulness'] as const)('keeps every line of the earlier %s page', async (tool) => {
     await open(`/calm/${tool}`)
     const shown = tidy(document.querySelector('.calm')!.textContent!)
-    const lost = oldText(html).filter((piece) => !shown.includes(piece))
 
-    expect(lost).toEqual(removed)
+    expect(oldPages[tool].length).toBeGreaterThan(20)
+    expect(oldPages[tool].filter((line) => !shown.includes(line))).toEqual([])
+  })
+
+  it('leaves out the mindfulness lines that were removed on request', async () => {
+    await open('/calm/mindfulness')
+    const shown = tidy(document.querySelector('.calm')!.textContent!)
+
+    expect(REMOVED.filter((line) => shown.includes(line))).toEqual([])
   })
 
   it('has all five breathing exercises, two of them guided', async () => {

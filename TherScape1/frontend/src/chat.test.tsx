@@ -1,5 +1,4 @@
-// The chat screen against a stand-in Flask. The first four describe the same
-// things as tests/test_chat_page.py does for the old page's script.
+// The chat screen against a stand-in Flask.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
