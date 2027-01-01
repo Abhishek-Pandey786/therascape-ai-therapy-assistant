@@ -1,5 +1,6 @@
 """A real browser against the built app. See README.md in this folder."""
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -13,7 +14,16 @@ from playwright.sync_api import expect, sync_playwright
 HERE = Path(__file__).resolve().parent
 FRONTEND = HERE.parent / 'frontend'
 AXE = FRONTEND / 'node_modules' / 'axe-core' / 'axe.min.js'
-PORT = int(os.environ.get('BROWSER_TEST_PORT', 5055))
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        return probe.getsockname()[1]
+
+
+# A new one each run, so a run can never reach a server left over from another
+PORT = free_port()
 ORIGIN = f'http://127.0.0.1:{PORT}'
 PASSWORD = 'made-up-pass-1'
 
@@ -29,10 +39,10 @@ def server():
     if not (FRONTEND / 'dist' / 'index.html').is_file() or not AXE.is_file():
         pytest.fail('Run "npm ci" and "npm run build" in TherScape1/frontend first.')
     process = subprocess.Popen([sys.executable, str(HERE / 'serve.py'), str(PORT)],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):
-            assert process.poll() is None, f'The test server stopped. Is port {PORT} in use?'
+            assert process.poll() is None, 'The test server stopped while starting.'
             try:
                 urllib.request.urlopen(f'{ORIGIN}/app/', timeout=1)
                 break
@@ -40,7 +50,7 @@ def server():
                 time.sleep(0.1)
         yield ORIGIN
     finally:
-        process.terminate()
+        process.stdin.close()  # serve.py exits on this
         process.wait(10)
 
 

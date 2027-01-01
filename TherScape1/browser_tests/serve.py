@@ -2,7 +2,9 @@
 stand-in for the Java backend and a canned AI reply. No Groq key is set, so
 nothing here can reach Groq or the database.
 
-Usage: python serve.py PORT
+Usage: python serve.py PORT. It stops when its standard input closes, so that
+it cannot outlive the test run that started it: on Windows a virtual
+environment's python.exe is a launcher, and stopping that leaves this running.
 """
 import json
 import os
@@ -51,6 +53,11 @@ class FakeBackend(BaseHTTPRequestHandler):
         pass
 
 
+def stop_with_parent():
+    sys.stdin.read()
+    os._exit(0)
+
+
 if __name__ == '__main__':
     backend = ThreadingHTTPServer(('127.0.0.1', 0), FakeBackend)
     threading.Thread(target=backend.serve_forever, daemon=True).start()
@@ -62,4 +69,8 @@ if __name__ == '__main__':
     from app import create_app, routes
 
     routes.get_chat_response = lambda messages, **kwargs: REPLY
-    create_app().run(host='127.0.0.1', port=int(sys.argv[1]), threaded=True)
+    app = create_app()
+    # Only now: on Windows, a read of stdin that is waiting can stall the imports above
+    threading.Thread(target=stop_with_parent, daemon=True).start()
+    # Not debug mode: its reloader would run the server as a second process
+    app.run(host='127.0.0.1', port=int(sys.argv[1]), threaded=True, debug=False)
