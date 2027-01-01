@@ -25,7 +25,13 @@ The browser only talks to Flask.
 
 ## Run it on Windows
 
-You need Python 3.12, [Temurin Java 25](https://adoptium.net/), Docker Desktop (running) and a [Groq API key](https://console.groq.com/keys).
+You need:
+
+- Python 3.12
+- [Node.js 26](https://nodejs.org/) (checked with 26.15.1; 22.22.2 is the oldest that works with the build tools)
+- [Temurin Java 25](https://adoptium.net/)
+- Docker Desktop, running
+- A [Groq API key](https://console.groq.com/keys)
 
 ### 1. Create the two `.env` files (once)
 
@@ -67,7 +73,17 @@ cd therascape-backend
 
 It reads `..\.env`, so start it from this folder.
 
-### 4. Web app (another terminal)
+### 4. Front end: install and build
+
+```powershell
+cd TherScape1\frontend
+npm ci
+npm run build   # type check, then build into dist/
+```
+
+Build again after pulling changes. Flask serves whatever is in `dist/`.
+
+### 5. Web app (another terminal)
 
 ```powershell
 cd TherScape1
@@ -77,30 +93,34 @@ pip install -r requirements.txt
 python run.py
 ```
 
-Build the front end (below), then open <http://127.0.0.1:5000>.
+Open <http://127.0.0.1:5000>.
 
 To stop: press Ctrl+C in both terminals, then `docker compose down` (your data is kept).
 
 ## Front end
 
-The interface is a React + TypeScript app in `TherScape1/frontend`, which Flask serves at http://127.0.0.1:5000/. The addresses of the earlier pages redirect to its screens. It needs Node.js 22.22.2 or later.
+The interface is a React + TypeScript app in `TherScape1/frontend`, which Flask serves from the same origin as the API. The addresses of the earlier pages redirect to its screens. For live reloading, run `npm run dev` with Flask running and open the address it prints.
 
-```powershell
-cd TherScape1\frontend
-npm ci
-npm run build   # type check, then build into dist/
-npm test
-```
+Voice chat (hold to record, replies read aloud) uses the browser's own speech features, so it needs a browser with speech recognition, such as Chrome or Edge. The browser may send the audio to its own speech service to turn it into text.
 
-For live reloading run `npm run dev` with Flask running, and open the address it prints.
+Fonts, drawings and their licences are listed in [ASSETS.md](TherScape1/frontend/ASSETS.md).
 
-Voice chat (hold to record, replies read aloud) uses the browser's own speech features. It was checked in Microsoft Edge with stand-ins for the microphone and speech, and needs a browser with speech recognition, such as Chrome or Edge.
+### Forest sounds (local file, not in the repository)
+
+The sound button plays `TherScape1/frontend/public/sounds/forest.mp3`. That recording is not part of this repository and is ignored by git; do not commit it. Without it the app works and the sound control says "Sound file not installed."
+
+To use a recording you have the right to use, save it under that name and run `npm run build` again. The build copies it into `dist/`, so remove it from there before publishing a build anywhere.
 
 ## Tests
 
+None of these call Groq.
+
 ```powershell
-# Web app: offline, no Groq calls and no backend needed
-# The chat page tests use Microsoft Edge, or run: playwright install chromium
+# Front end
+cd TherScape1\frontend
+npm test
+
+# Web app: offline, no backend needed
 cd TherScape1
 pip install -r requirements-dev.txt
 python -m pytest
@@ -109,6 +129,21 @@ python -m pytest
 cd therascape-backend
 .\mvnw.cmd test
 ```
+
+### Browser flows
+
+Register, log in, demo, chat, crisis, videos, mood, Calm Zone, Help and log out at a phone's width and a desktop's, every old address, and an automated accessibility check (axe) on the screens. They start the app themselves, with a stand-in for the Java backend and a canned reply instead of the AI.
+
+```powershell
+cd TherScape1\frontend
+npm ci
+npm run build
+cd ..
+pip install -r requirements-dev.txt
+python -m pytest browser_tests
+```
+
+They use Microsoft Edge; see [browser_tests/README.md](TherScape1/browser_tests/README.md) for another browser.
 
 ## Backend API
 
@@ -142,16 +177,24 @@ No message text is stored in the database. Demo sessions and crisis messages cre
 compose.yaml            MongoDB for local use
 therascape-backend/     Spring Boot: auth/, mood/, user/, config/
 TherScape1/
-  app/routes.py         Web routes
+  app/routes.py         API routes
+  app/frontend.py       Serves the built front end, redirects old addresses
   app/models/           Chat, crisis check, mood keywords, video list
   app/services/         Calls to the backend
+  frontend/             React + TypeScript interface
   tests/                Web app tests
+  browser_tests/        The app driven in a real browser
 ```
 
 ## Known limitations
 
-- Voice chat does not work in Brave: it offers the speech recognition feature, but every attempt ends in a network error. The new front end therefore stays in text mode there and says why, so replies are not read aloud either.
+- Voice chat does not work in Brave: it offers the speech recognition feature, but every attempt ends in a network error. The app therefore stays in text mode there and says why, so replies are not read aloud either.
 - Mood labels are rough. They come from a short list of words and phrases with only simple negation, so many messages are labelled wrongly or neutral.
+- Mood labels miss idioms. "I'm at the end of my rope", "my heart sank" and "I'm over the moon" are all labelled Neutral.
+- Voice chat was checked in Microsoft Edge with stand-ins for the microphone and speech, not with real speech on each browser.
+- The accessibility pass used automated checks, keyboard tests and screenshots in Edge. The app has not been tried on a real phone or with a screen reader.
+- The browser flows use stand-ins for the Java backend and the AI, so they do not test the connection to either.
+- Suggested videos play from YouTube and need an internet connection.
 - Crisis detection is basic keyword matching in English and is not a reliable safety system. It will miss things and can raise false alarms. Do not rely on it to keep anyone safe.
 - Recent chat messages are kept in the browser's session cookie, which is signed but not encrypted, and has a size limit.
 - Logging out does not revoke the token; it expires on its own.
