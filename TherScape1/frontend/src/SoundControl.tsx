@@ -2,19 +2,21 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { SoundIcon, SoundOffIcon } from './icons'
 import { UNDER_SPEECH, type Sounds } from './sounds'
+import { useVideoOpen } from './videoOpen'
 import type { Voice } from './voice'
 
 const nothing = () => () => {}
 const quiet = () => undefined
 
 export function SoundControl({ sounds, voice }: { sounds: Sounds; voice: Voice | null }) {
-  const { playing, volume, unsupported } = useSyncExternalStore(sounds.subscribe, sounds.get)
+  const { playing, volume, problem } = useSyncExternalStore(sounds.subscribe, sounds.get)
   const spoken = useSyncExternalStore(voice?.subscribe ?? nothing, voice?.get ?? quiet)
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
-  // Out of the way of the microphone, and under any reply being read
-  const room = spoken && spoken.mic !== 'idle' ? 0 : spoken?.reading ? UNDER_SPEECH : 1
+  const video = useVideoOpen()
+  // Out of the way of the microphone and of a video, and under any reply being read
+  const room = video || (spoken && spoken.mic !== 'idle') ? 0 : spoken?.reading ? UNDER_SPEECH : 1
   useEffect(() => sounds.makeRoom(room), [sounds, room])
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export function SoundControl({ sounds, voice }: { sounds: Sounds; voice: Voice |
               aria-valuetext={`${Math.round(volume * 100)}%`}
               onChange={(event) => sounds.setVolume(Number(event.target.value))} />
           </label>
-          <p>{unsupported ? 'This browser cannot make the sounds.' : 'Ctrl+M plays or stops them.'}</p>
+          <p>{problem || 'Ctrl+M plays or stops them.'}</p>
         </div>
       )}
     </div>

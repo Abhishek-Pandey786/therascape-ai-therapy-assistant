@@ -28,6 +28,10 @@ def test_a_missing_file_is_not_replaced_by_the_page(built):
     assert built.get('/app/assets/gone.js').status_code == 404
 
 
+def test_a_missing_sound_file_is_not_replaced_by_the_page(built):
+    assert built.get('/app/sounds/forest.mp3').status_code == 404
+
+
 @pytest.mark.parametrize('path', ['/app/../config.py', '/app/..%2f..%2fconfig.py',
                                   '/app/%2e%2e/%2e%2e/.env'])
 def test_files_outside_the_build_are_not_served(built, path):

@@ -4,43 +4,62 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { EMOJI } from './EmojiPicker'
-import { UNDER_SPEECH, VOLUME_KEY } from './sounds'
+import { BOOST, CROSSFADE, DEFAULT_VOLUME, NOT_INSTALLED, NOT_LOADED, SOUND_URL, UNDER_SPEECH, VOLUME_KEY } from './sounds'
 
-/** Enough of Web Audio: `master` is the level asked of the gain wired to the speakers. */
-class FakeAudio {
-  static made: FakeAudio[] = []
-  sampleRate = 10
+/** Enough of Web Audio: `wanted` is the level asked of the gain wired to the speakers. */
+class FakeContext {
+  static made: FakeContext[] = []
   currentTime = 0
   destination = {}
   closed = false
   wanted: number[] = []
-  constructor() { FakeAudio.made.push(this) }
-  node() {
-    const param = () => ({
+  fades: number[][] = [] // the start and end of each fade
+  constructor() { FakeContext.made.push(this) }
+  createGain() {
+    const gain = {
       value: 0,
-      setValueAtTime() {},
-      linearRampToValueAtTime() {},
-      exponentialRampToValueAtTime() {},
       setTargetAtTime: (_value: number) => {},
-    })
-    const node = {
-      gain: param(), frequency: param(), pan: param(), buffer: null, loop: false, type: '',
-      start() {}, stop() {},
+      cancelScheduledValues() {},
+      setValueCurveAtTime: (curve: Float32Array) => { this.fades.push([curve[0], curve.at(-1)!].map(Math.round)) },
+    }
+    return {
+      gain,
       connect: (target: unknown) => {
-        if (target === this.destination) node.gain.setTargetAtTime = (value: number) => { this.wanted.push(value) }
+        if (target === this.destination) gain.setTargetAtTime = (value: number) => { this.wanted.push(value) }
         return target
       },
     }
-    return node
   }
-  createGain() { return this.node() }
-  createOscillator() { return this.node() }
-  createBiquadFilter() { return this.node() }
-  createStereoPanner() { return this.node() }
-  createBufferSource() { return this.node() }
-  createBuffer(_channels: number, length: number) { return { getChannelData: () => new Float32Array(length) } }
+  createMediaElementSource() { return { connect: (target: unknown) => target } }
   resume() {}
   close() { this.closed = true }
+}
+
+/** The <audio> element, which jsdom cannot play. */
+class FakePlayer extends EventTarget {
+  static made: FakePlayer[] = []
+  static refuses = ''
+  error: { code: number } | null = null
+  src = ''
+  preload = 'auto'
+  currentTime = 0
+  duration = 10_800
+  paused = true
+  constructor() { super(); FakePlayer.made.push(this) }
+  play() {
+    this.paused = false
+    return FakePlayer.refuses
+      ? Promise.reject(Object.assign(new Error('refused'), { name: FakePlayer.refuses }))
+      : Promise.resolve()
+  }
+  pause() { this.paused = true }
+  load() {}
+  removeAttribute() { this.src = '' }
+  /** Play up to `time` and say so. */
+  reach(time: number) {
+    this.currentTime = time
+    this.dispatchEvent(new Event('timeupdate'))
+  }
 }
 
 const spoken: { onend?: () => void }[] = []
@@ -52,9 +71,12 @@ beforeAll(() => {
 beforeEach(() => {
   vi.useFakeTimers()
   localStorage.clear()
-  FakeAudio.made = []
+  FakeContext.made = []
+  FakePlayer.made = []
+  FakePlayer.refuses = ''
   spoken.length = 0
-  vi.stubGlobal('AudioContext', FakeAudio)
+  vi.stubGlobal('AudioContext', FakeContext)
+  vi.stubGlobal('Audio', FakePlayer)
   vi.stubGlobal('speechSynthesis', {
     speaking: true, pending: false, getVoices: () => [], cancel() {},
     speak: (utterance: { onend?: () => void }) => spoken.push(utterance),
@@ -94,30 +116,106 @@ async function open(reply: object = { success: true, response: 'ok' }) {
 const button = (name: string) => screen.getByRole('button', { name })
 const click = (name: string) => act(async () => { fireEvent.click(button(name)) })
 const ctrlM = () => act(async () => { fireEvent.keyDown(document, { key: 'm', ctrlKey: true }) })
-const level = () => FakeAudio.made.at(-1)!.wanted.at(-1)
+/** The volume in force, in the slider's own terms. */
+const level = () => FakeContext.made.at(-1)!.wanted.at(-1)! / BOOST
 
 describe('forest sounds', () => {
-  it('never start by themselves', async () => {
+  it('fetch and start nothing by themselves', async () => {
     await open()
     await click('Forest sounds')
     await click('Voice')
     await wait(60_000)
 
-    expect(FakeAudio.made).toHaveLength(0)
+    expect(FakeContext.made).toHaveLength(0)
+    expect(FakePlayer.made).toHaveLength(0)
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContain(SOUND_URL)
+  })
+
+  it('stream the recording once Play is pressed, and let it go on Stop', async () => {
+    await open()
+    await ctrlM()
+    const [player] = FakePlayer.made
+    expect([player.src, player.preload, player.paused]).toEqual([SOUND_URL, 'none', false])
+
+    await ctrlM()
+
+    expect([player.src, player.paused]).toEqual(['', true])
+  })
+
+  it('fade the end of the recording into its start, over and over', async () => {
+    await open()
+    await ctrlM()
+    const [first] = FakePlayer.made
+    await act(async () => first.reach(10_000))
+    expect(FakePlayer.made).toHaveLength(1)
+
+    await act(async () => first.reach(10_800 - CROSSFADE))
+    const second = FakePlayer.made[1]
+    expect([second.paused, second.currentTime]).toEqual([false, 0])
+    expect(FakeContext.made[0].fades).toEqual([[0, 1], [1, 0]]) // one in, one out
+    // The one on its way out cannot start another
+    await act(async () => first.reach(10_799))
+    expect(FakeContext.made[0].fades).toHaveLength(2)
+
+    first.currentTime = 10_800
+    await act(async () => second.reach(10_800 - CROSSFADE))
+
+    expect(FakePlayer.made).toHaveLength(2) // the same two take turns
+    expect([first.paused, first.currentTime]).toEqual([false, 0])
+  })
+
+  const breaks = (code: number) => () => {
+    FakePlayer.made[0].error = { code }
+    FakePlayer.made[0].dispatchEvent(new Event('error'))
+  }
+
+  it.each([
+    ['the network fails', '', breaks(2), NOT_LOADED],
+    ['the browser refuses', 'NotAllowedError', () => {}, NOT_LOADED],
+    ['the file is not there', '', breaks(4), NOT_INSTALLED],
+    ['there is nothing to play', 'NotSupportedError', () => {}, NOT_INSTALLED],
+  ])('say so, and stay usable, when %s', async (_, refuses, arrange, message) => {
+    FakePlayer.refuses = refuses
+    await open()
+    await click('Forest sounds')
+    await click('Play sounds')
+    await act(async () => { arrange() })
+
+    expect(screen.getByText(message)).toBeDefined()
+    expect(button('Play sounds')).toBeDefined()
+    expect(FakeContext.made[0].closed).toBe(true)
+    // The rest of the app carries on
+    expect(screen.getByLabelText('Your message')).toBeDefined()
+  })
+
+  it('go silent while a video is open', async () => {
+    await open({ success: true, response: 'ok', videos: [{ id: 'abcdefghijk', title: 'Calm', description: 'd',
+      thumbnailUrl: '', duration: 5, primaryMoodCategory: 'calm', therapyTechnique: 'breathing' }] })
+    await ctrlM()
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'work' } })
+    await click('Send')
+    await wait(2500)
+    expect(level()).toBe(DEFAULT_VOLUME)
+
+    await act(async () => { fireEvent.click(document.querySelector('.reply--videos .video-card')!) })
+    expect(level()).toBe(0)
+
+    await click('Close')
+    expect(level()).toBe(DEFAULT_VOLUME)
   })
 
   it('play and stop from the button and with Ctrl+M', async () => {
     await open()
     await click('Forest sounds')
     await click('Play sounds')
-    expect(level()).toBe(0.5)
+    expect(level()).toBe(DEFAULT_VOLUME)
     await click('Stop sounds')
-    expect(FakeAudio.made[0].closed).toBe(true)
+    expect(FakeContext.made[0].closed).toBe(true)
 
     await ctrlM()
-    expect(FakeAudio.made).toHaveLength(2)
+    expect(FakeContext.made).toHaveLength(2)
     await ctrlM()
-    expect(FakeAudio.made[1].closed).toBe(true)
+    expect(FakeContext.made[1].closed).toBe(true)
   })
 
   it('remember the volume', async () => {
@@ -142,10 +240,10 @@ describe('forest sounds', () => {
     expect(level()).toBe(0)
     await act(async () => { fireEvent.pointerUp(mic()) })
     await wait(2500)
-    expect(level()).toBeCloseTo(0.5 * UNDER_SPEECH)
+    expect(level()).toBeCloseTo(DEFAULT_VOLUME * UNDER_SPEECH)
 
     await act(async () => { spoken.forEach((utterance) => utterance.onend!()) })
-    expect(level()).toBe(0.5)
+    expect(level()).toBe(DEFAULT_VOLUME)
   })
 
   it('are quiet at once if started during a reading', async () => {

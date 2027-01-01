@@ -1,7 +1,8 @@
 // The videos Flask attaches to some replies, from the fixed list in
 // app/models/videos.py, and the player for them.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Modal } from './Modal'
+import { videoOpened } from './videoOpen'
 
 export type Video = {
   id: string // the YouTube id
@@ -48,6 +49,7 @@ export function VideoCards({ videos, label, onPlay }: { videos: Video[]; label: 
 
 /** Closing removes the frame, which is what stops the video. */
 export function VideoPlayer({ video, onClose }: { video: Video; onClose: () => void }) {
+  useEffect(videoOpened, [])
   return (
     <Modal onDismiss={onClose} className="player" aria-labelledby="player-title"
       // A click on the dimmed page around the player

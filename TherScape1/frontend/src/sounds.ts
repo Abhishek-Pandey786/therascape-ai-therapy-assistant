@@ -1,91 +1,47 @@
-// Forest sounds made in the browser with Web Audio: wind, water and birds. No
-// audio files. Nothing starts until the person asks.
+// Forest sounds: a recording, looped. The file, public/sounds/forest.mp3, is not
+// in the repository; without it the app says so and carries on. Nothing is fetched or started until the
+// person asks. It is streamed, never decoded whole, so a long file costs nothing,
+// and the end is faded into the start so that the loop cannot be heard.
 
+export const SOUND_URL = `${import.meta.env.BASE_URL}sounds/forest.mp3`
 export const VOLUME_KEY = 'therascape-volume'
-/** How loud the sounds are while a reply is read. While the mic records they are silent. */
+export const DEFAULT_VOLUME = 0.3
+/** The recording is quiet (peaks under a fifth of full scale), so the slider works on it four times louder. */
+export const BOOST = 4
+/** How loud the sounds are while a reply is read. While the mic records or a video is open they are silent. */
 export const UNDER_SPEECH = 0.12
+/** Seconds over which the end of the recording gives way to its start. */
+export const CROSSFADE = 4
 
-export type SoundState = { playing: boolean; volume: number; unsupported: boolean }
+export type SoundState = { playing: boolean; volume: number; problem: string }
 export type Sounds = ReturnType<typeof createSounds>
 
-/** Noise to loop: `colour` 0 is a hiss, closer to 1 a deeper rumble. */
-function noise(context: AudioContext, colour: number) {
-  const buffer = context.createBuffer(1, context.sampleRate * 4, context.sampleRate)
-  const data = buffer.getChannelData(0)
-  let last = 0
-  for (let i = 0; i < data.length; i++) {
-    last = last * colour + (Math.random() * 2 - 1) * (1 - colour)
-    data[i] = last
-  }
-  const source = context.createBufferSource()
-  source.buffer = buffer
-  source.loop = true
-  return source
-}
+export const UNSUPPORTED = 'This browser cannot play the sounds.'
+export const NOT_LOADED = 'The sounds could not be loaded.'
+export const NOT_INSTALLED = 'Sound file not installed.'
 
-/** A slow wave that pushes a setting up and down. */
-function sway(context: AudioContext, target: AudioParam, hertz: number, depth: number) {
-  const wave = context.createOscillator()
-  const amount = context.createGain()
-  wave.frequency.value = hertz
-  amount.gain.value = depth
-  wave.connect(amount).connect(target)
-  wave.start()
-}
+/** MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED: what a file that is not there gives. */
+const NO_SUCH_SOURCE = 4
 
-function stream(context: AudioContext, out: AudioNode, colour: number, type: BiquadFilterType,
-  frequency: number, level: number) {
-  const source = noise(context, colour)
-  const filter = context.createBiquadFilter()
-  const gain = context.createGain()
-  filter.type = type
-  filter.frequency.value = frequency
-  gain.gain.value = level
-  source.connect(filter).connect(gain).connect(out)
-  source.start()
-  return { filter, gain }
-}
-
-/** One bird: a few short falling or rising whistles. */
-function chirp(context: AudioContext, out: AudioNode) {
-  const base = 2200 + Math.random() * 1800
-  const rise = Math.random() < 0.5 ? 1.35 : 0.75
-  const pan = context.createStereoPanner?.()
-  if (pan) {
-    pan.pan.value = Math.random() * 1.6 - 0.8
-    pan.connect(out)
-  }
-  const notes = 2 + Math.floor(Math.random() * 4)
-  for (let i = 0; i < notes; i++) {
-    const at = context.currentTime + i * 0.16
-    const tone = context.createOscillator()
-    const gain = context.createGain()
-    tone.frequency.setValueAtTime(base, at)
-    tone.frequency.exponentialRampToValueAtTime(base * rise, at + 0.1)
-    gain.gain.setValueAtTime(0, at)
-    gain.gain.linearRampToValueAtTime(0.05, at + 0.02)
-    gain.gain.linearRampToValueAtTime(0, at + 0.12)
-    tone.connect(gain).connect(pan ?? out)
-    tone.start(at)
-    tone.stop(at + 0.14)
-  }
-}
+/** One copy of the recording, with its own level for fading. */
+type Track = { audio: HTMLAudioElement; fade: GainNode }
 
 function remembered() {
   try {
     const saved = Number.parseFloat(localStorage.getItem(VOLUME_KEY) ?? '')
-    return saved >= 0 && saved <= 1 ? saved : 0.5
+    return saved >= 0 && saved <= 1 ? saved : DEFAULT_VOLUME
   } catch {
-    return 0.5
+    return DEFAULT_VOLUME
   }
 }
 
 export function createSounds() {
-  let state: SoundState = { playing: false, volume: remembered(), unsupported: false }
+  let state: SoundState = { playing: false, volume: remembered(), problem: '' }
   let context: AudioContext | null = null
   let master: GainNode | null = null
-  let birds: ReturnType<typeof setTimeout> | undefined
-  let room = 1 // made smaller while there is speech
+  let tracks: Track[] = []
+  let current = 0
+  let room = 1 // made smaller while something else needs to be heard
   const listeners = new Set<() => void>()
   function set(change: Partial<SoundState>) {
     state = { ...state, ...change }
@@ -94,38 +50,84 @@ export function createSounds() {
 
   /** Move to the volume wanted now, quickly enough that a recording hears none of it. */
   function level(seconds: number) {
-    master?.gain.setTargetAtTime(state.volume * room, context!.currentTime, seconds)
+    master?.gain.setTargetAtTime(state.volume * BOOST * room, context!.currentTime, seconds)
+  }
+
+  function fail(problem: string) {
+    stop()
+    set({ problem })
+  }
+
+  /** A gain rather than `volume`, which some phones do not let a page change. */
+  function addTrack(): Track {
+    const audio = new Audio()
+    audio.preload = 'none'
+    audio.src = SOUND_URL
+    const fade = context!.createGain()
+    context!.createMediaElementSource(audio).connect(fade).connect(master!)
+    const track = { audio, fade }
+    audio.addEventListener('timeupdate', () => {
+      // Near the end: the other copy starts from the top underneath this one
+      if (tracks[current] !== track || !(audio.duration - audio.currentTime <= CROSSFADE)) return
+      cross()
+    })
+    // Only if the fade was missed, for example in a sleeping tab
+    audio.addEventListener('ended', () => {
+      if (tracks[current] === track) cross()
+    })
+    audio.addEventListener('error', () => {
+      if (tracks.includes(track)) fail(audio.error?.code === NO_SUCH_SOURCE ? NOT_INSTALLED : NOT_LOADED)
+    })
+    return track
+  }
+
+  function play(track: Track) {
+    track.audio.play()?.catch((reason: unknown) => {
+      // Not when stopping interrupted it
+      if (tracks.includes(track)) {
+        fail((reason as Error).name === 'NotSupportedError' ? NOT_INSTALLED : NOT_LOADED)
+      }
+    })
+  }
+
+  function cross() {
+    const old = tracks[current]
+    current = 1 - current
+    const next = (tracks[current] ??= addTrack())
+    const now = context!.currentTime
+    next.audio.currentTime = 0
+    // Equal power: a straight-line fade would dip in the middle
+    const curve = Float32Array.from({ length: 32 }, (_, i) => Math.sin((i / 31) * (Math.PI / 2)))
+    next.fade.gain.cancelScheduledValues(now)
+    next.fade.gain.setValueCurveAtTime(curve, now, CROSSFADE)
+    old.fade.gain.cancelScheduledValues(now)
+    old.fade.gain.setValueCurveAtTime(curve.slice().reverse(), now, CROSSFADE)
+    play(next)
   }
 
   function start() {
-    if (!window.AudioContext) return set({ unsupported: true })
-    const audio = new window.AudioContext()
-    context = audio
-    master = audio.createGain()
+    if (!window.AudioContext) return set({ problem: UNSUPPORTED })
+    context = new window.AudioContext()
+    master = context.createGain()
     master.gain.value = 0
-    master.connect(audio.destination)
-
-    const wind = stream(audio, master, 0.98, 'lowpass', 500, 1.6)
-    sway(audio, wind.gain.gain, 0.07, 0.9)
-    sway(audio, wind.filter.frequency, 0.05, 200)
-    const water = stream(audio, master, 0.2, 'bandpass', 1400, 0.09)
-    sway(audio, water.filter.frequency, 0.9, 350)
-    sway(audio, water.gain.gain, 2.3, 0.025)
-
-    const sing = () => {
-      birds = setTimeout(() => {
-        if (room === 1) chirp(audio, master!)
-        sing()
-      }, 1500 + Math.random() * 5000)
-    }
-    sing()
-    audio.resume?.()
+    master.connect(context.destination)
+    current = 0
+    tracks = [addTrack()]
+    context.resume?.()
     level(0.4)
-    set({ playing: true })
+    set({ playing: true, problem: '' })
+    play(tracks[0])
   }
 
   function stop() {
-    clearTimeout(birds)
+    const old = tracks
+    tracks = []
+    for (const { audio } of old) {
+      audio.pause()
+      // Lets go of the download
+      audio.removeAttribute('src')
+      audio.load()
+    }
     context?.close()
     context = master = null
     set({ playing: false })
@@ -152,7 +154,7 @@ export function createSounds() {
       }
     },
 
-    /** 1 normally, less under speech, 0 while the microphone listens. */
+    /** 1 normally, less under speech, 0 while the microphone listens or a video is open. */
     makeRoom(share: number) {
       if (share === room) return
       // Down at once; back gently

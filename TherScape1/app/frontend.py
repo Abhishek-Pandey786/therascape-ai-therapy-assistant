@@ -18,8 +18,8 @@ def serve(path=''):
 
     if path and (build / path).is_file():
         return send_from_directory(build, path)
-    # A missing script or style is an error; any other address is a page of the app
-    if path.startswith('assets/'):
+    # A missing script, style or sound is an error; any other address is a page of the app
+    if path.startswith(('assets/', 'sounds/')):
         abort(404)
     response = send_from_directory(build, 'index.html')
     # Always recheck, so a new build is picked up
