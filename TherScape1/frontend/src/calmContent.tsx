@@ -1,4 +1,4 @@
-// The words of the three tool pages, carried over from app/templates.
+// The words of the three tool pages, carried over from the pages this app replaced.
 // calm.test.tsx checks that none of them has been lost.
 
 export const COPING = {

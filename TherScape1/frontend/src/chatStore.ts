@@ -1,5 +1,5 @@
 // The conversation, kept outside the chat screen so that looking at Help and
-// coming back loses nothing. It follows app/static/js/main.js. Which messages
+// coming back loses nothing. It behaves as the earlier chat page did. Which messages
 // are a crisis is decided by Flask; nothing here reads what a message says.
 import type { Video } from './videos'
 

@@ -1,5 +1,5 @@
-// The crisis information, copied word for word from app/templates/crisis.html
-// (Helplines.test.tsx compares the two). It uses no hooks or router, because
+// The crisis information, word for word as on the crisis page this app replaced
+// (Helplines.test.tsx compares it with src/fixtures/helpPage.json). It uses no hooks or router, because
 // the build also renders it into index.html for when the app cannot load.
 type Card = {
   name: string
