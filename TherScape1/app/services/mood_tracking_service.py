@@ -23,6 +23,10 @@ def _average(entries):
     return round(sum(values) / len(values), 1) if values else 'N/A'
 
 
+class HistoryUnavailable(Exception):
+    """The saved moods could not be read. The message is shown to the user."""
+
+
 class MoodTrackingService:
     def can_save(self):
         """Only real accounts. Demo sessions are never saved."""
@@ -45,15 +49,26 @@ class MoodTrackingService:
 
     def get_user_mood_history(self, limit=30):
         """Newest first. Empty for demo users and when the backend is unavailable."""
+        try:
+            return self.load_history(limit)
+        except HistoryUnavailable:
+            return []
+
+    def load_history(self, limit=30):
+        """Like get_user_mood_history, but says so when it cannot be read."""
         if not self.can_save():
             return []
         try:
             response = requests.get(api_url('/api/moods'), params={'limit': limit},
                                     headers=self._headers(), timeout=HISTORY_TIMEOUT)
-            return response.json() if response.status_code == 200 else []
         except requests.RequestException as error:
             print(f"Mood history not loaded: {type(error).__name__}")
-            return []
+            raise HistoryUnavailable('Your saved moods could not be loaded. Please try again.') from None
+        if response.status_code == 401:
+            raise HistoryUnavailable('Your login has expired. Log out and log in again to see your saved moods.')
+        if response.status_code != 200:
+            raise HistoryUnavailable('Your saved moods could not be loaded. Please try again.')
+        return response.json()
 
     def get_user_mood_trends(self, history):
         if not history:

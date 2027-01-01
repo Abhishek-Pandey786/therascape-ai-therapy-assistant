@@ -174,3 +174,6 @@ audio/*.mp3
 !therascape-backend/.mvn/
 !therascape-backend/mvnw
 !therascape-backend/mvnw.cmd
+
+# The forest recording is local only: it must never be committed
+TherScape1/frontend/public/sounds/forest.mp3
