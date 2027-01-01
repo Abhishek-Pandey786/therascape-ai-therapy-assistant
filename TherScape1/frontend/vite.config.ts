@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { noLoadHelplines } from './src/noLoadHelplines'
 
-// Flask serves the build at /app/ and the API from the same origin. In
+// Flask serves the build at / and the API from the same origin. In
 // development Vite passes API calls on, so there is no CORS in either case.
 const FLASK = 'http://127.0.0.1:5000'
 const FLASK_PATHS = [
@@ -11,10 +11,13 @@ const FLASK_PATHS = [
 ]
 
 export default defineConfig({
-  base: '/app/',
   plugins: [react(), noLoadHelplines()],
   server: {
-    proxy: Object.fromEntries(FLASK_PATHS.map((path) => [path, FLASK])),
+    proxy: Object.fromEntries(FLASK_PATHS.map((path) => [path, {
+      target: FLASK,
+      // /chat is also the chat screen: only its API calls go to Flask
+      bypass: (request) => (request.method === 'GET' && request.url === '/chat' ? '/index.html' : undefined),
+    }])),
   },
   test: {
     environment: 'jsdom',

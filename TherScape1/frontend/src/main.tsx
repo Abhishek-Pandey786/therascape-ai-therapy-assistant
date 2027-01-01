@@ -9,7 +9,7 @@ import './theme.css'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <CrashFallback>
-      <BrowserRouter basename="/app">
+      <BrowserRouter>
         <App />
       </BrowserRouter>
     </CrashFallback>

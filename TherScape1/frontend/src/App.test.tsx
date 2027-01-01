@@ -43,6 +43,10 @@ describe('navigation', () => {
 })
 
 describe('demo notice', () => {
+  it('says to use made-up messages', () => {
+    expect(DEMO_NOTICE).toBe('Demo only. Use made-up messages, not personal information.')
+  })
+
   it.each(['/chat', '/mood', '/calm', '/help'])('is on %s', (path) => {
     open(path)
 

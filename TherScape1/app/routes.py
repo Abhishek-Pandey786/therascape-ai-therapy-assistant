@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for
+from flask import Blueprint, request, jsonify, session, redirect
 from app.models.therapy_bot import get_chat_response, analyze_mood, combine_emotional_context
 from app.models.mood_scene_mapping import mood_scene_mapper, MoodCategory
 from app.models.crisis import CRISIS_REPLY, HELPLINE_NOTE, is_crisis
@@ -21,54 +21,6 @@ def remember_crisis():
 
 def had_crisis():
     return bool(session.get('crisis_seen')) or session.get('session_id') in crisis_session_ids
-
-@main.route('/')
-def landing():
-    """Landing page where users enter their name and gender"""
-    return render_template('landing.html')
-
-@main.route('/auth')
-@main.route('/auth/<mode>')
-def auth_page(mode='login'):
-    return render_template('auth.html', mode=mode)
-
-@main.route('/demo')
-def demo():
-    return render_template('demo.html')
-
-@main.route('/chat')
-def index():
-    """Main chat interface"""
-    # Check if user is authenticated or in demo mode
-    user_data = session.get('user_data')
-    demo_mode = session.get('demoMode') == 'true'
-    
-    if not user_data and not demo_mode:
-        # If not authenticated and not in demo mode, redirect to auth
-        return redirect(url_for('main.auth_page'))
-    
-    # Initialize mood data if it doesn't exist
-    if 'mood_data' not in session:
-        session['mood_data'] = []
-    
-    # Prepare user context for template
-    user_context = {}
-    if user_data:
-        # Authenticated user
-        user_context = {
-            'name': user_data.get('name', user_data.get('username', 'User')),
-            'mode': user_data.get('mode', 'authenticated'),
-            'save_session': True
-        }
-    elif demo_mode:
-        # Demo mode user
-        user_context = {
-            'name': user_data.get('name', 'Guest') if user_data else 'Guest',
-            'mode': 'demo',
-            'save_session': False
-        }
-    
-    return render_template('index.html', user=user_context)
 
 @main.route('/chat', methods=['POST'])
 def chat():
@@ -466,28 +418,11 @@ def store_mood_data(emotion):
     if len(session['mood_data']) > 7:
         session['mood_data'] = session['mood_data'][-7:]
 
-# Therapeutic Tools Routes
-@main.route('/coping-strategies')
-def coping_strategies():
-    return render_template('coping_strategies.html')
-
-@main.route('/breathing-exercises')
-def breathing_exercises():
-    return render_template('breathing_exercises.html')
-
-@main.route('/mindfulness')
-def mindfulness():
-    return render_template('mindfulness.html')
-
-@main.route('/crisis')
-def crisis():
-    return render_template('crisis.html')
-
 @main.route('/logout')
 def logout_page():
-    """Clear session and redirect to landing page"""
+    """The earlier logout address: clear the session and show the welcome screen"""
     auth_service.logout_user()
-    return redirect(url_for('main.landing'))
+    return redirect('/welcome')
 
 # New authentication routes for Java backend integration
 @main.route('/api/register', methods=['POST'])
@@ -847,13 +782,6 @@ def get_dashboard_data():
             'success': False,
             'message': f'Error fetching dashboard data: {str(e)}'
         }), 500
-
-@main.route('/dashboard')
-def dashboard():
-    """User dashboard page"""
-    if not session.get('user_data'):
-        return redirect(url_for('main.auth_page'))
-    return render_template('dashboard.html')
 
 @main.route('/api/start-demo', methods=['POST'])
 def start_demo():

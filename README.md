@@ -77,13 +77,13 @@ pip install -r requirements.txt
 python run.py
 ```
 
-Open <http://127.0.0.1:5000>. The mood dashboard for a logged-in user is at <http://127.0.0.1:5000/dashboard>.
+Build the front end (below), then open <http://127.0.0.1:5000>.
 
 To stop: press Ctrl+C in both terminals, then `docker compose down` (your data is kept).
 
-## New front end (in progress)
+## Front end
 
-A React + TypeScript version is being built in `TherScape1/frontend` and is served at http://127.0.0.1:5000/app/. The current pages stay in use until it is complete. It needs Node.js 22.22.2 or later.
+The interface is a React + TypeScript app in `TherScape1/frontend`, which Flask serves at http://127.0.0.1:5000/. The addresses of the earlier pages redirect to its screens. It needs Node.js 22.22.2 or later.
 
 ```powershell
 cd TherScape1\frontend

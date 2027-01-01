@@ -44,7 +44,7 @@ def server():
         for _ in range(100):
             assert process.poll() is None, 'The test server stopped while starting.'
             try:
-                urllib.request.urlopen(f'{ORIGIN}/app/', timeout=1)
+                urllib.request.urlopen(f'{ORIGIN}/', timeout=1)
                 break
             except OSError:
                 time.sleep(0.1)
@@ -111,7 +111,7 @@ def heading(page, name):
 
 
 def start_demo(page):
-    page.goto(f'{ORIGIN}/app/demo')
+    page.goto(f'{ORIGIN}/demo')
     page.get_by_label('Your name').fill('Guest Tester')
     page.get_by_role('button', name='Start demo').click()
     heading(page, 'Chat')

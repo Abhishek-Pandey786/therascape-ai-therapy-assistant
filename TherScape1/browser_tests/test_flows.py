@@ -1,4 +1,5 @@
 """What a person does, at a phone's width and a desktop's."""
+import pytest
 from conftest import ORIGIN, check, heading, send, start_demo
 from playwright.sync_api import expect
 
@@ -10,7 +11,7 @@ def go(page, name):
 
 
 def test_register_log_in_save_a_check_in_and_log_out(page, account):
-    page.goto(f'{ORIGIN}/app/')
+    page.goto(f'{ORIGIN}/')
     heading(page, 'Welcome to TheraScape')
     check(page)
 
@@ -118,7 +119,7 @@ def test_calm_zone(page):
 
 
 def test_help_without_signing_in(page):
-    page.goto(f'{ORIGIN}/app/')
+    page.goto(f'{ORIGIN}/')
     page.get_by_role('link', name='Help').click()
     heading(page, 'Crisis Helplines')
     expect(page.get_by_role('link', name='Call 112')).to_have_attribute('href', 'tel:112')
@@ -128,7 +129,7 @@ def test_help_without_signing_in(page):
 def test_keyboard_only(open_page, account):
     page = open_page()
     page.request.post(f'{ORIGIN}/api/register', data=account)
-    page.goto(f'{ORIGIN}/app/login')
+    page.goto(f'{ORIGIN}/login')
     page.get_by_label('Email').press_sequentially(account['email'])
     page.keyboard.press('Tab')
     page.keyboard.type(account['password'])
@@ -154,7 +155,7 @@ def test_keyboard_only(open_page, account):
 
 
 def test_reduced_motion_keeps_the_sounds_button(page):
-    page.goto(f'{ORIGIN}/app/help')
+    page.goto(f'{ORIGIN}/help')
     expect(page.get_by_role('button', name='Pause motion')).to_be_hidden()
     page.get_by_role('button', name='Forest sounds').click()
     expect(page.get_by_role('button', name='Play sounds')).to_be_visible()
@@ -177,8 +178,50 @@ def test_at_200_percent_zoom(open_page):
 
 def test_small_links_are_big_enough_to_press(open_page):
     page = open_page('phone')
-    page.goto(f'{ORIGIN}/app/help')
+    page.goto(f'{ORIGIN}/help')
     heights = page.locator('.contact-method a').evaluate_all('(all) => all.map((a) => a.getBoundingClientRect().height)')
     assert min(heights) >= 24
     start_demo(page)
     assert page.locator('.chat__mood summary').bounding_box()['height'] >= 24
+
+
+NOTICE = 'Demo only. Use made-up messages, not personal information.'
+
+# Every address the earlier pages had, and those under /app/: where each ends up
+OLD_ADDRESSES = [
+    ('/', '/welcome', 'Welcome to TheraScape'),
+    ('/auth', '/login', 'Log in'),
+    ('/auth/login', '/login', 'Log in'),
+    ('/auth?mode=login&email=sam%40example.com', '/login', 'Log in'),
+    ('/auth/register', '/register', 'Create account'),
+    ('/demo', '/demo', 'Try the demo'),
+    ('/chat', '/chat', 'Chat'),
+    ('/dashboard', '/mood', 'Mood'),
+    ('/coping-strategies', '/calm/coping', 'Coping Strategies'),
+    ('/breathing-exercises', '/calm/breathing', 'Breathing Exercises'),
+    ('/mindfulness', '/calm/mindfulness', 'Mindfulness Techniques'),
+    ('/crisis', '/help', 'Crisis Helplines'),
+    ('/logout', '/welcome', 'Welcome to TheraScape'),
+    ('/app', '/welcome', 'Welcome to TheraScape'),
+    ('/app/', '/welcome', 'Welcome to TheraScape'),
+    ('/app/chat', '/chat', 'Chat'),
+    ('/app/help', '/help', 'Crisis Helplines'),
+    ('/app/calm/breathing', '/calm/breathing', 'Breathing Exercises'),
+]
+
+
+@pytest.mark.parametrize('old, new, title', OLD_ADDRESSES)
+def test_old_addresses_lead_to_their_screens(open_page, old, new, title):
+    page = open_page('phone')
+    page.goto(f'{ORIGIN}{old}')
+    expect(page).to_have_url(f'{ORIGIN}{new}')
+    heading(page, title)
+    expect(page.get_by_role('note')).to_have_text(NOTICE)
+
+
+def test_the_old_logout_address_ends_the_session(open_page):
+    page = open_page()
+    start_demo(page)
+    page.goto(f'{ORIGIN}/logout')
+    heading(page, 'Welcome to TheraScape')
+    expect(page.get_by_role('navigation')).to_have_count(0)
